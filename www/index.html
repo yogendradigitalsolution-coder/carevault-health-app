@@ -1,0 +1,3202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#08141E" />
+  <title>CareVault: Family Meds & Vitals</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #07131D;
+      --surface: #0E1F2E;
+      --surface-2: #152B3F;
+      --border: #23405A;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --accent: #14B8A6;
+      --accent-glow: rgba(20, 184, 166, 0.22);
+      --danger: #F43F5E;
+      --warn: #F59E0B;
+      --ok: #10B981;
+      --safe-top: env(safe-area-inset-top, 12px);
+      --safe-bottom: env(safe-area-inset-bottom, 12px);
+    }
+    body.theme-ivory {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-2: #F1F5F9;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --muted: #64748B;
+      --accent: #0D9488;
+      --accent-glow: rgba(13, 148, 136, 0.14);
+    }
+    body.theme-slate {
+      --bg: #111827;
+      --surface: #1F2937;
+      --surface-2: #374151;
+      --border: #4B5563;
+      --text: #F9FAFB;
+      --muted: #9CA3AF;
+      --accent: #38BDF8;
+      --accent-glow: rgba(56, 189, 248, 0.18);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; overflow-x: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* 3D WELCOME SPLASH OVERLAY */
+    .welcome-splash {
+      position: fixed; inset: 0; z-index: 999;
+      background: radial-gradient(circle at top, #0F2E42 0%, #061019 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .welcome-splash.hide { opacity: 0; pointer-events: none; transform: scale(1.04); }
+    .welcome-img {
+      width: 100%; max-width: 310px; border-radius: 26px;
+      box-shadow: 0 22px 50px rgba(0,0,0,0.55), 0 0 32px rgba(20,184,166,0.22);
+      animation: float3d 3.4s ease-in-out infinite;
+    }
+    @keyframes float3d {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    .welcome-title { font-size: 28px; font-weight: 800; color: #fff; margin: 20px 0 6px; letter-spacing: -0.4px; }
+    .welcome-sub { font-size: 13px; color: #94A3B8; max-width: 300px; line-height: 1.5; margin: 0 0 22px; }
+    .welcome-btn {
+      background: linear-gradient(135deg, #14B8A6, #0EA5E9); color: #042F2E;
+      border: none; border-radius: 14px; padding: 14px 30px; font-size: 15px; font-weight: 800;
+      cursor: pointer; box-shadow: 0 10px 26px rgba(20,184,166,0.35);
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      padding-top: calc(max(var(--safe-top), 24px) + 8px);
+      padding-bottom: calc(var(--safe-bottom) + 86px);
+      max-width: 540px; margin: 0 auto;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 16px 12px; gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: linear-gradient(135deg, var(--accent), #0284C7);
+      display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 15px;
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
+    .brand small { display: block; font-size: 11px; color: var(--muted); }
+    .trial-pill {
+      font-size: 11px; font-weight: 700; padding: 6px 11px; border-radius: 999px;
+      background: var(--accent-glow); color: var(--accent); border: 1px solid var(--accent);
+      cursor: pointer; white-space: nowrap;
+    }
+    .trial-pill.pro { background: rgba(16, 185, 129, 0.16); color: var(--ok); border-color: var(--ok); }
+    .trial-pill.free { background: rgba(245, 158, 11, 0.16); color: var(--warn); border-color: var(--warn); }
+
+    .profile-strip {
+      display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 12px;
+      scrollbar-width: none;
+    }
+    .profile-strip::-webkit-scrollbar { display: none; }
+    .prof-chip {
+      padding: 7px 14px; border-radius: 999px; background: var(--surface);
+      border: 1px solid var(--border); color: var(--muted); font-size: 13px;
+      font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .prof-chip.active {
+      background: var(--accent); color: #042F2E; border-color: var(--accent); font-weight: 700;
+    }
+    .prof-chip.add { border-style: dashed; color: var(--accent); }
+    .prof-del {
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-left: 6px; width: 17px; height: 17px; border-radius: 50%;
+      background: rgba(244,63,94,0.22); color: #FDA4AF; font-size: 11px; font-weight: 800; line-height: 1;
+    }
+    .prof-chip.active .prof-del { background: rgba(4,47,46,0.25); color: #042F2E; }
+
+    .page { display: none; padding: 0 16px; animation: fadeIn 0.2s ease; }
+    .page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 15px; margin-bottom: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    }
+    .card-title { font-size: 14px; font-weight: 700; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+
+    .progress-wrap { display: flex; align-items: center; gap: 14px; }
+    .ring {
+      width: 66px; height: 66px; border-radius: 50%;
+      display: grid; place-items: center; font-weight: 800; font-size: 15px;
+      background: conic-gradient(var(--accent) calc(var(--pct, 0) * 1%), var(--surface-2) 0);
+      position: relative; flex-shrink: 0;
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+    .ring::after {
+      content: attr(data-label); width: 52px; height: 52px; border-radius: 50%;
+      background: var(--surface); display: grid; place-items: center; font-size: 13px;
+    }
+
+    .med-item {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; margin-bottom: 8px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .med-top { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+    .med-info { min-width: 0; flex: 1; word-break: break-word; }
+    .med-info h4 { margin: 0 0 3px; font-size: 15px; line-height: 1.25; }
+    .med-actions { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+    .med-info p { margin: 0; font-size: 12px; color: var(--muted); }
+    .badge {
+      display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px;
+      border-radius: 6px; margin-top: 4px;
+    }
+    .badge.ok { background: rgba(20,184,166,0.18); color: var(--accent); }
+    .badge.warn { background: rgba(245,158,11,0.18); color: var(--warn); }
+    .badge.danger { background: rgba(244,63,94,0.18); color: var(--danger); }
+
+    .btn {
+      border: none; border-radius: 11px; padding: 9px 13px; font-size: 13px;
+      font-weight: 700; cursor: pointer; background: var(--accent); color: #042F2E;
+    }
+    .btn.sec { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn.sm { padding: 7px 10px; font-size: 12px; }
+    .btn.danger { background: rgba(244,63,94,0.16); color: var(--danger); border: 1px solid var(--danger); }
+    .btn.full { width: 100%; padding: 12px; font-size: 14px; }
+
+    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .preset-btn {
+      text-align: start; padding: 10px; border-radius: 12px; background: var(--surface-2);
+      border: 1px solid var(--border); color: var(--text); cursor: pointer; font-size: 12px; font-weight: 600;
+    }
+    .preset-btn span { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px; margin-bottom: 10px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      font-size: 14px; font-family: inherit;
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 6px 4px calc(var(--safe-bottom) + 6px);
+      max-width: 540px; margin: 0 auto;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); font-size: 11px;
+      font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      cursor: pointer; padding: 4px 2px;
+    }
+    .nav-btn.active { color: var(--accent); }
+    .nav-ico { font-size: 18px; line-height: 1; }
+
+    .ampm-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .ampm-btn {
+      padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted); font-weight: 800; font-size: 13px; cursor: pointer;
+    }
+    .ampm-btn.active-am { background: #F59E0B; color: #1E1B4B; border-color: #FBBF24; box-shadow: 0 0 12px rgba(245,158,11,0.35); }
+    .ampm-btn.active-pm { background: #6366F1; color: #FFFFFF; border-color: #818CF8; box-shadow: 0 0 12px rgba(99,102,241,0.35); }
+    .slot-warn {
+      display: none; background: rgba(244,63,94,0.16); border: 1px solid var(--danger);
+      color: #FDA4AF; padding: 9px 11px; border-radius: 10px; font-size: 12px; font-weight: 600; margin-bottom: 10px;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 100;
+      display: none; align-items: flex-end; justify-content: center;
+      padding-bottom: max(env(safe-area-inset-bottom, 0px), 64px);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 540px; max-height: 80vh; overflow-y: auto;
+      background: var(--surface); border-radius: 20px 20px 20px 20px; margin: 0 8px;
+      padding: 18px 16px 24px;
+      border: 1px solid var(--border);
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .toast {
+      position: fixed; top: calc(var(--safe-top) + 12px); left: 50%; transform: translateX(-50%);
+      background: var(--accent); color: #042F2E; padding: 9px 16px; border-radius: 999px;
+      font-weight: 700; font-size: 13px; z-index: 200; display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    }
+    .heatmap-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin-top: 8px; }
+    .hm-cell {
+      aspect-ratio: 1; border-radius: 6px; background: var(--surface-2);
+      border: 1px solid var(--border); cursor: pointer; transition: transform 0.12s;
+    }
+    .hm-cell:active { transform: scale(0.92); }
+    .hm-cell.ok { background: var(--accent); border-color: var(--accent); }
+    .hm-cell.part { background: var(--warn); border-color: var(--warn); }
+    .hm-cell.miss { background: rgba(244,63,94,0.35); border-color: var(--danger); }
+    .med-thumb {
+      width: 40px; height: 40px; border-radius: 10px; object-fit: cover;
+      border: 1px solid var(--border); flex-shrink: 0; cursor: pointer;
+    }
+    .day-chips { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 10px; }
+    .day-chip {
+      padding: 7px 2px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .day-chip.active { background: var(--accent); color: #042F2E; border-color: var(--accent); }
+    .slot-takeall-bar {
+      display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .appt-banner {
+      background: rgba(20,184,166,0.12); border: 1px solid var(--accent);
+      border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .overdue-banner {
+      background: rgba(244,63,94,0.12); border: 1px solid var(--danger);
+      border-radius: 14px; padding: 11px 12px; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .meal-pill {
+      display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700;
+      background: rgba(20,184,166,0.14); color: var(--accent); margin-right: 4px;
+    }
+    @media print {
+      .topbar, .profile-strip, .bottom-nav, .no-print, .welcome-splash { display: none !important; }
+      body { background: #fff; color: #000; }
+      .card { border: 1px solid #ccc; background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+<!-- 3D WELCOME SPLASH -->
+<div id="welcomeSplash" class="welcome-splash">
+  <img id="welcomeHeroImg" class="welcome-img" src="assets/welcome-3d.png" alt="CareVault 3D" />
+  <div class="welcome-title">CareVault</div>
+  <p class="welcome-sub" id="welcomeSub">100% Offline • Zero Ads • Family Medicine, Refill &amp; Vitals Vault</p>
+  <button class="welcome-btn" id="welcomeStartBtn" onclick="closeSplash()">Open My Health Vault</button>
+</div>
+
+<div id="toast" class="toast"></div>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-dot" src="assets/icon-512.png" alt="CareVault" style="object-fit:cover;padding:0;background:none;" />
+      <div>
+        <h1>CareVault</h1>
+        <small id="brandSub">100% Offline Family Health Vault</small>
+      </div>
+    </div>
+    <button id="planBadge" class="trial-pill" onclick="switchTab('settings')">14d Trial</button>
+  </header>
+
+  <div id="profileStrip" class="profile-strip"></div>
+
+  <!-- TAB 1: TODAY -->
+  <section id="tab-today" class="page active">
+    <div class="card">
+      <div class="progress-wrap" style="justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div id="adherenceRing" class="ring" style="--pct:0" data-label="0%"></div>
+          <div>
+            <div style="font-size:15px;font-weight:700" id="todayGreeting">Today's Medicine Plan</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:3px" id="todaySummary">0 of 0 doses taken today</div>
+          </div>
+        </div>
+        <button class="btn sec sm" id="btnShareDaily" onclick="shareDailyWhatsApp()">📲 Share</button>
+      </div>
+    </div>
+    <div class="card" style="padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <div style="font-size:13px"><b id="lblDailyWater">💧 Daily Water</b> <span id="waterCountText" style="color:var(--muted);margin-left:6px">0 / 8 glasses</span></div>
+      <div style="display:flex;gap:6px">
+        <button class="btn sec sm" onclick="addWater(-1)">-</button>
+        <button class="btn sm" onclick="addWater(1)">+1 Glass</button>
+      </div>
+    </div>
+    <div id="apptBanner"></div>
+    <div id="overdueFamilyBanner"></div>
+    <div id="slotTakeAllBar" class="slot-takeall-bar" style="display:none"></div>
+    <div id="todayList"></div>
+    <div class="card" id="heatmapCard" style="margin-top:12px">
+      <div class="card-title">
+        <span id="lblHeatmapTitle">30-Day Adherence &amp; Streak</span>
+        <span id="streakBadge" class="badge ok">0d Streak</span>
+      </div>
+      <div id="adherenceHeatmap" class="heatmap-grid"></div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:6px">
+        <span>30 days ago</span>
+        <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent);vertical-align:middle;margin-right:3px"></i>100% &nbsp; <i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--warn);vertical-align:middle;margin-right:3px"></i>Partial &nbsp; <i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:rgba(244,63,94,0.45);border:1px solid var(--danger);vertical-align:middle;margin-right:3px"></i>Missed</span>
+        <span>Today</span>
+      </div>
+      <div id="heatmapDayDetail" style="display:none;margin-top:10px;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:12px"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: MEDS & STOCK -->
+  <section id="tab-meds" class="page">
+    <div class="card">
+      <div class="card-title">
+        <span id="lblQuickPresets">Quick Add Presets</span>
+        <button id="btnCustom" class="btn sm" onclick="openMedModal()">+ Custom</button>
+      </div>
+      <div class="preset-grid">
+        <button class="preset-btn" onclick="openMedModal('BP Tablet (Amlodipine)', 'Morning', '08:00', 30)"><b id="preBP">BP Tablet</b><span id="preBPSub">Morning • 30 tabs</span></button>
+        <button class="preset-btn" onclick="openMedModal('Diabetes (Metformin)', 'Morning', '08:30', 30)"><b id="preSugar">Sugar / Metformin</b><span id="preSugarSub">After Breakfast</span></button>
+        <button class="preset-btn" onclick="openMedModal('Thyroid Tablet', 'Morning', '07:00', 30)"><b id="preThyroid">Thyroid</b><span id="preThyroidSub">Empty Stomach</span></button>
+        <button class="preset-btn" onclick="openMedModal('Vitamin D3 / B12', 'Afternoon', '13:30', 15)"><b id="preVit">Vitamin / Supplement</b><span id="preVitSub">After Lunch</span></button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span id="lblActiveMeds">Active Medicines &amp; Stock</span><span id="medLimitText" style="font-size:11px;color:var(--muted)"></span></div>
+      <div id="medsList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: VITALS -->
+  <section id="tab-vitals" class="page">
+    <div class="card">
+      <div class="card-title"><span id="lblLogVitals">Log Vitals</span></div>
+      <div class="row-2">
+        <div>
+          <label id="lblVitalType">Type</label>
+          <select id="vitalType" onchange="toggleVitalInputs()">
+            <option value="bp">Blood Pressure (BP)</option>
+            <option value="sugar">Blood Sugar (mg/dL)</option>
+            <option value="weight">Weight (kg)</option>
+          </select>
+        </div>
+        <div id="vitalContextWrap" style="display:none">
+          <label id="lblVitalTiming">Timing</label>
+          <select id="vitalContext">
+            <option value="Fasting">Fasting</option>
+            <option value="PP">After Meal (PP)</option>
+            <option value="Random">Random</option>
+          </select>
+        </div>
+      </div>
+      <div id="bpInputs" class="row-2">
+        <div><label id="lblSys">Systolic (Upper)</label><input type="number" id="bpSys" placeholder="120" /></div>
+        <div><label id="lblDia">Diastolic (Lower)</label><input type="number" id="bpDia" placeholder="80" /></div>
+      </div>
+      <div id="singleVitalWrap" style="display:none">
+        <label id="singleVitalLabel">Value</label>
+        <input type="number" id="singleVitalVal" placeholder="105" />
+      </div>
+      <button class="btn full" onclick="saveVital()" id="btnSaveVital">Save Reading</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblTrend">Trend &amp; Recent Readings</span></div>
+      <div id="vitalsChart" style="margin-bottom:10px"></div>
+      <div id="vitalsList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: VAULT & PDF -->
+  <section id="tab-vault" class="page">
+    <div class="card">
+      <div class="card-title"><span id="lblDocReport">Doctor Visit Summary Report</span></div>
+      <p style="font-size:12px;color:var(--muted);margin:0 0 10px">Generate a clean 30-day adherence, active medicine list, and vitals summary for your doctor visit.</p>
+      <button id="lblGenReport" class="btn full" onclick="generateDoctorReport()">Generate Doctor Report (Print / PDF)</button>
+      <div id="reportPreview" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblApptsTitle">Doctor Appointments &amp; Follow-Ups</span></div>
+      <div class="row-2">
+        <div><label>Doctor Name</label><input id="apptDoc" placeholder="e.g., Dr. Patel" /></div>
+        <div><label>Specialty / Clinic</label><input id="apptSpec" placeholder="e.g., Cardiologist" /></div>
+      </div>
+      <div class="row-2">
+        <div><label>Visit Date</label><input type="date" id="apptDate" /></div>
+        <div><label>Visit Time</label><input type="time" id="apptTime" value="10:00" /></div>
+      </div>
+      <label>Notes / Questions for Doctor (Optional)</label>
+      <input id="apptNotes" placeholder="e.g., Ask about BP dosage" />
+      <button class="btn full" onclick="saveAppointment()">Save Appointment &amp; Reminder</button>
+      <div id="apptList" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblLabsTitle">Lab Report &amp; Biomarker Vault</span></div>
+      <div class="row-2">
+        <div>
+          <label>Test / Marker</label>
+          <select id="labTestType" onchange="onLabTypeChange()">
+            <option value="HbA1c">HbA1c (%)</option>
+            <option value="Vitamin D">Vitamin D (ng/mL)</option>
+            <option value="TSH (Thyroid)">TSH / Thyroid (mIU/L)</option>
+            <option value="Cholesterol">Total Cholesterol (mg/dL)</option>
+            <option value="Hemoglobin">Hemoglobin (g/dL)</option>
+            <option value="Creatinine">Creatinine (mg/dL)</option>
+            <option value="Custom">Custom Test</option>
+          </select>
+        </div>
+        <div>
+          <label>Date</label>
+          <input type="date" id="labDate" />
+        </div>
+      </div>
+      <div id="labCustomWrap" style="display:none">
+        <label>Custom Test Name</label>
+        <input id="labCustomName" placeholder="e.g., Vitamin B12" />
+      </div>
+      <div class="row-2">
+        <div><label>Result Value</label><input id="labValue" placeholder="e.g., 6.4 %" /></div>
+        <div><label>Lab / Note (Optional)</label><input id="labNote" placeholder="e.g., Fasting, Normal" /></div>
+      </div>
+      <button class="btn full" onclick="saveLabResult()">Save Lab Result</button>
+      <div id="labList" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblEmergency">Emergency Health Card</span></div>
+      <div class="row-2">
+        <div><label id="lblBlood">Blood Group</label><input id="emBlood" placeholder="O+" /></div>
+        <div><label id="lblEmPhone">Emergency Contact</label><input id="emPhone" placeholder="+91 98..." /></div>
+      </div>
+      <label id="lblAllergies">Allergies / Conditions</label>
+      <input id="emAllergies" placeholder="Penicillin, Dust, Diabetes" />
+      <button id="lblSaveEm" class="btn sec full" onclick="saveEmergencyCard()">Save Emergency Card</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblRxVaultTitle">Prescription &amp; Report Photos</span></div>
+      <div class="row-2">
+        <div><label>Title / Doctor</label><input id="rxTitle" placeholder="e.g., Dr. Patel Rx" /></div>
+        <div><label>Date</label><input type="date" id="rxDate" /></div>
+      </div>
+      <label class="btn sec full" style="text-align:center;cursor:pointer;margin:0 0 10px">
+        📷 Upload Prescription / Lab Photo
+        <input type="file" id="rxFileInput" accept="image/*" style="display:none" onchange="handleRxUpload(event)" />
+      </label>
+      <div id="rxList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblBackupTitle">Offline Vault Backup</span></div>
+      <div class="row-2">
+        <button class="btn sec" id="btnExport" onclick="exportBackup()">Export JSON</button>
+        <label class="btn sec" style="text-align:center;margin:0;cursor:pointer">Restore JSON<input type="file" accept=".json" style="display:none" onchange="importBackup(event)" /></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: SETTINGS & PRO -->
+  <section id="tab-settings" class="page">
+    <div class="card" id="proCard">
+      <div class="card-title"><span>CareVault Pro (Zero Ads Forever)</span></div>
+      <p style="font-size:12px;color:var(--muted);margin:0 0 10px" id="proStatusDesc"></p>
+      <div id="proButtons" style="display:grid;gap:8px">
+        <button class="btn" onclick="buyPlan('carevault_pro_lifetime')">Unlock Lifetime Pro — One-Time</button>
+        <button class="btn sec" onclick="buyPlan('carevault_pro_yearly')">Yearly Family Plan</button>
+        <button class="btn sec" onclick="buyPlan('carevault_pro_monthly')">Monthly Plan</button>
+        <button class="btn sec sm" onclick="restorePurchases()">Restore Purchase</button>
+      </div>
+    </div>
+
+    <div class="card" id="batteryTipCard" style="border-color:var(--warn);background:rgba(245,158,11,0.08)">
+      <div class="card-title" style="color:var(--warn)"><span>Reliable Background Alarm Tip</span></div>
+      <p style="font-size:12px;color:var(--muted);margin:0">
+        On Oppo, Vivo, Xiaomi &amp; Samsung phones, enable <b>App Info &rarr; Battery &rarr; Allow Background Activity</b> so voice &amp; continuous alarms work even when the screen is locked.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblLang">Language (Global Auto-Detect)</span></div>
+      <select id="langSelect" onchange="setLanguage(this.value)">
+        <option value="en">English (Global)</option>
+        <option value="gu">ગુજરાતી (Gujarati)</option>
+        <option value="hi">हिन्दी (Hindi)</option>
+        <option value="es">Español (Spanish)</option>
+        <option value="fr">Français (French)</option>
+        <option value="ar">العربية (Arabic)</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblAlarmVoice">Loud Alarm &amp; Voice Reminder</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span style="font-size:13px">Speak Medicine Name &amp; Loud Alarm</span>
+        <input type="checkbox" id="voiceToggle" checked onchange="toggleVoice(this.checked)" style="width:20px;height:20px;margin:0" />
+      </div>
+      <button class="btn sec full" id="btnTestAlarm" onclick="testAlarmAndVoice()" style="margin-bottom:8px">Test Loud Alarm &amp; Voice Now</button>
+      <div id="exactAlarmStatus" style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.4"></div>
+      <div class="row-2" style="margin-top:8px">
+        <button class="btn sm" onclick="openExactAlarmSettings()">Allow Exact Alarm</button>
+        <button class="btn sec sm" onclick="resyncAllAlarms(true)">Re-Sync Alarms</button>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin:8px 0 0;line-height:1.4">
+        <b>Oppo / Vivo / Xiaomi / Samsung tip:</b> Enable <i>Alarms &amp; reminders</i> and set Battery to <i>Unrestricted</i> so alarms fire on the exact minute even when screen is off.
+      </p>
+      <button class="btn sec sm full" onclick="ensureExactAlarmPermission()">Allow Exact Alarm Permission (Android 14/15)</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblTheme">Appearance Theme</span></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        <button class="btn sec sm" onclick="setTheme('dark')">Midnight</button>
+        <button class="btn sec sm" onclick="setTheme('ivory')">Ivory Light</button>
+        <button class="btn sec sm" onclick="setTheme('slate')">Deep Slate</button>
+      </div>
+      <button class="btn sec sm full" style="margin-top:10px" onclick="openSplash()">Replay 3D Welcome Screen</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblPinTitle">App Privacy PIN Lock (Optional)</span></div>
+      <div id="pinStatusText" style="font-size:12px;color:var(--muted);margin-bottom:8px">PIN Lock is currently OFF.</div>
+      <div class="row-2">
+        <input type="password" inputmode="numeric" maxlength="4" id="pinSetupInput" placeholder="4-digit PIN" style="margin:0" />
+        <button class="btn sm" onclick="saveAppPin()">Set / Enable PIN</button>
+      </div>
+      <button id="btnDisablePin" class="btn danger sm full" style="margin-top:8px;display:none" onclick="disableAppPin()">Disable PIN Lock</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="lblDisclaimer">Wellness &amp; Privacy Disclaimer</span></div>
+      <p style="font-size:11px;color:var(--muted);line-height:1.5;margin:0">
+        CareVault is a personal wellness tracking and medication reminder tool. It does not provide medical diagnosis, clinical advice, or treatment recommendations. All health data stays strictly offline on your device.
+      </p>
+    </div>
+  </section>
+</div>
+
+<!-- ALARM RINGING MODAL -->
+<div id="alarmModal" class="modal-backdrop" style="z-index:500;align-items:center;">
+  <div class="modal-sheet" style="border-radius:20px;margin:16px;text-align:center;">
+    <div style="font-size:40px;margin-bottom:8px;">⏰💊</div>
+    <h3 id="alarmModalTitle" style="margin:0 0 6px;color:var(--accent);">CareVault Medicine Alarm</h3>
+    <p id="alarmModalBody" style="font-size:14px;margin:0 0 16px;color:var(--text);"></p>
+    <div class="row-2">
+      <button class="btn" onclick="stopAlarmAndTake()">Take Now</button>
+      <button class="btn sec" onclick="snoozeAlarm5m()">Snooze 5m</button>
+    </div>
+    <button class="btn sec sm full" style="margin-top:8px" onclick="alertFamilyForRinging()">📲 Alert Family on WhatsApp</button>
+  </div>
+</div>
+
+<!-- ADD MED MODAL -->
+<div id="medModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="card-title"><span id="lblAddMed">Add Medicine</span><button id="btnCloseMed" class="btn sec sm" onclick="closeMedModal()">Close</button></div>
+    <input type="hidden" id="mEditId" value="" />
+    <label id="lblMedName">Medicine Name</label>
+    <input id="mName" placeholder="e.g., Metformin 500mg" />
+    <div class="row-2">
+      <div>
+        <label id="lblSlot">Slot</label>
+        <select id="mSlot" onchange="onSlotChange()">
+          <option id="optMorning" value="Morning">Morning (4AM–12PM)</option>
+          <option id="optAfternoon" value="Afternoon">Afternoon (12PM–5PM)</option>
+          <option id="optNight" value="Night">Night (5PM–4AM)</option>
+        </select>
+      </div>
+      <div>
+        <label id="lblPeriod">Period (AM / PM)</label>
+        <div class="ampm-wrap">
+          <button type="button" id="btnAM" class="ampm-btn active-am" onclick="setPeriod('AM')">☀️ AM</button>
+          <button type="button" id="btnPM" class="ampm-btn" onclick="setPeriod('PM')">🌙 PM</button>
+        </div>
+      </div>
+    </div>
+    <div class="row-2">
+      <div>
+        <label id="lblHour">Hour (1–12)</label>
+        <select id="mHour"></select>
+      </div>
+      <div>
+        <label id="lblMin">Minute (00–59)</label>
+        <select id="mMin"></select>
+      </div>
+    </div>
+    <div id="slotWarnBox" class="slot-warn"></div>
+    <div class="row-2">
+      <div>
+        <label>Schedule Frequency</label>
+        <select id="mFreq" onchange="onFreqChange()">
+          <option value="daily">Every Day</option>
+          <option value="interval">Every N Days (e.g., 4 or 7 days)</option>
+          <option value="weekdays">Specific Days (Mon–Sun)</option>
+          <option value="sos">As Needed (SOS / No Alarm)</option>
+        </select>
+      </div>
+      <div>
+        <label>Start Date</label>
+        <input type="date" id="mStartDate" />
+      </div>
+    </div>
+    <div id="intervalWrap" style="display:none" class="row-2">
+      <div>
+        <label>Repeat Every (Days)</label>
+        <input type="number" id="mIntervalDays" min="2" max="90" value="4" placeholder="e.g., 4" />
+      </div>
+      <div>
+        <label>Quick Interval</label>
+        <select onchange="if(this.value) document.getElementById('mIntervalDays').value=this.value">
+          <option value="">Custom</option>
+          <option value="2">Every 2 Days</option>
+          <option value="3">Every 3 Days</option>
+          <option value="4">Every 4 Days</option>
+          <option value="7">Every 7 Days (Weekly)</option>
+          <option value="14">Every 14 Days</option>
+          <option value="30">Every 30 Days</option>
+        </select>
+      </div>
+    </div>
+    <div id="weekDaysWrap" style="display:none">
+      <label>Select Days</label>
+      <div class="day-chips" id="weekDaysChips">
+        <button type="button" class="day-chip active" data-day="1" onclick="toggleDayChip(this)">Mon</button>
+        <button type="button" class="day-chip active" data-day="2" onclick="toggleDayChip(this)">Tue</button>
+        <button type="button" class="day-chip active" data-day="3" onclick="toggleDayChip(this)">Wed</button>
+        <button type="button" class="day-chip active" data-day="4" onclick="toggleDayChip(this)">Thu</button>
+        <button type="button" class="day-chip active" data-day="5" onclick="toggleDayChip(this)">Fri</button>
+        <button type="button" class="day-chip active" data-day="6" onclick="toggleDayChip(this)">Sat</button>
+        <button type="button" class="day-chip active" data-day="0" onclick="toggleDayChip(this)">Sun</button>
+      </div>
+    </div>
+    <div class="row-2">
+      <div>
+        <label id="lblCourseDays">Course Duration</label>
+        <select id="mCourseDays">
+          <option value="0">Ongoing (No End Date)</option>
+          <option value="3">3-Day Course</option>
+          <option value="5">5-Day Course</option>
+          <option value="7">7-Day Course</option>
+          <option value="10">10-Day Course</option>
+          <option value="14">14-Day Course</option>
+          <option value="30">30-Day Course</option>
+        </select>
+      </div>
+      <div>
+        <label id="lblAdvRem">Advance Reminder</label>
+        <select id="mAdvanceMins">
+          <option value="5" selected>5 min before</option>
+          <option value="10">10 min before</option>
+          <option value="15">15 min before</option>
+          <option value="30">30 min before</option>
+          <option value="0">Off (Only Exact Time)</option>
+        </select>
+      </div>
+    </div>
+    <div class="row-2">
+      <div><label id="lblExpiry">Expiry Month (Optional)</label><input type="month" id="mExpiry" /></div>
+      <div><label id="lblGapNote">Dose-Gap / Personal Note</label><input id="mGapNote" placeholder="e.g., 2h gap from Calcium" /></div>
+    </div>
+    <div class="row-2">
+      <div><label id="lblPillStock">Pill Stock (Qty)</label><input type="number" id="mStock" value="30" /></div>
+      <div>
+        <label id="lblInstr">Meal Timing</label>
+        <select id="mNote">
+          <option id="optAfterMeal" value="After Meal">After Meal</option>
+          <option id="optBeforeMeal" value="Before Meal">Before Meal</option>
+          <option id="optEmpty" value="Empty Stomach">Empty Stomach</option>
+          <option id="optBedtime" value="Bedtime">Bedtime</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <label id="lblPillPhoto">Pill / Box Photo (Offline)</label>
+      <label class="btn sec sm full" style="text-align:center;cursor:pointer;margin:0 0 10px">
+        <span id="mPhotoLabel">📷 Add Photo</span>
+        <input type="file" id="mPhotoInput" accept="image/*" style="display:none" onchange="handleMedPhoto(event)" />
+      </label>
+    </div>
+    <div id="mPhotoPreviewWrap" style="display:none;margin-bottom:10px;text-align:center">
+      <img id="mPhotoPreview" style="max-height:90px;border-radius:10px;border:1px solid var(--border)" />
+      <button type="button" class="btn danger sm" style="margin-left:8px" onclick="clearMedPhoto()">Remove</button>
+    </div>
+    <button class="btn full" id="lblSaveAlarm" onclick="saveMedicine()">Save &amp; Schedule Alarm</button>
+  </div>
+</div>
+
+<!-- REFILL STOCK MODAL -->
+<div id="refillModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="card-title"><span id="refillTitle">Refill Medicine Stock</span><button class="btn sec sm" onclick="closeRefillModal()">Close</button></div>
+    <p id="refillCurrent" style="font-size:13px;color:var(--muted);margin:0 0 12px"></p>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px">
+      <button class="btn sec sm" onclick="addRefillQty(10)">+10 Tabs</button>
+      <button class="btn sec sm" onclick="addRefillQty(15)">+15 Tabs</button>
+      <button class="btn sec sm" onclick="addRefillQty(30)">+30 Tabs</button>
+    </div>
+    <label>Or Enter Custom Qty to Add</label>
+    <input type="number" id="refillCustomQty" placeholder="e.g., 10" />
+    <button class="btn full" onclick="addRefillCustom()">Add to Stock</button>
+  </div>
+</div>
+
+<!-- ADD PROFILE MODAL -->
+<div id="profModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="card-title"><span id="lblAddMember">Add Family Member</span><button class="btn sec sm" onclick="closeProfModal()">Close</button></div>
+    <label id="lblMemberName">Name / Relation</label>
+    <input id="pName" placeholder="e.g., Dad, Mom, Spouse, Child" />
+    <button class="btn full" id="lblAddProfile" onclick="saveProfile()">Add Profile</button>
+  </div>
+</div>
+
+<!-- CONFIRM DELETE MODAL -->
+<div id="confirmModal" class="modal-backdrop" style="z-index:600;align-items:center;" onclick="closeConfirmModal()">
+  <div class="modal-sheet" style="border-radius:20px;margin:16px;text-align:center;" onclick="event.stopPropagation()">
+    <div style="font-size:38px;margin-bottom:6px">⚠️</div>
+    <h3 id="confirmTitle" style="margin:0 0 8px;color:var(--danger)">Delete Profile?</h3>
+    <p id="confirmBody" style="font-size:13px;color:var(--muted);margin:0 0 16px;line-height:1.45"></p>
+    <div class="row-2">
+      <button class="btn sec" onclick="closeConfirmModal()">Cancel</button>
+      <button class="btn danger" id="confirmOkBtn" onclick="runConfirmedAction()">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- PIN LOCK OVERLAY -->
+<div id="pinLockModal" class="modal-backdrop" style="z-index:700;align-items:center;background:var(--bg);">
+  <div class="modal-sheet" style="border-radius:20px;margin:16px;text-align:center;">
+    <div style="font-size:36px;margin-bottom:6px">🔒</div>
+    <h3 style="margin:0 0 6px;color:var(--accent)">CareVault Locked</h3>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 14px">Enter your 4-digit Privacy PIN to continue</p>
+    <input type="password" inputmode="numeric" maxlength="4" id="pinUnlockInput" placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px" />
+    <button class="btn full" onclick="unlockWithPin()">Unlock CareVault</button>
+  </div>
+</div>
+
+<!-- PILL PHOTO PREVIEW MODAL -->
+<div id="photoModal" class="modal-backdrop" style="z-index:550;align-items:center;" onclick="closePhotoModal()">
+  <div class="modal-sheet" style="border-radius:20px;margin:16px;text-align:center;" onclick="event.stopPropagation()">
+    <div class="card-title"><span id="photoModalTitle">Pill Photo</span><button class="btn sec sm" onclick="closePhotoModal()">Close</button></div>
+    <img id="photoModalImg" style="max-width:100%;max-height:60vh;border-radius:12px;border:1px solid var(--border)" />
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="today" onclick="switchTab('today')"><span class="nav-ico">💊</span><span id="navToday">Today</span></button>
+  <button class="nav-btn" data-tab="meds" onclick="switchTab('meds')"><span class="nav-ico">📦</span><span id="navMeds">Meds</span></button>
+  <button class="nav-btn" data-tab="vitals" onclick="switchTab('vitals')"><span class="nav-ico">❤️</span><span id="navVitals">Vitals</span></button>
+  <button class="nav-btn" data-tab="vault" onclick="switchTab('vault')"><span class="nav-ico">📄</span><span id="navVault">Vault</span></button>
+  <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="nav-ico">⚙️</span><span id="navPro">Pro</span></button>
+</nav>
+
+<script>
+const STORAGE_KEY = 'carevault_db_v1';
+const TRIAL_DAYS = 14;
+const FREE_MAX_MEDS = 3;
+
+const I18N = {
+  "en": {
+    "lblDailyWater": "💧 Daily Water",
+    "lblHeatmapTitle": "30-Day Adherence & Streak",
+    "btnShareDaily": "📲 Share",
+    "lblApptsTitle": "Doctor Appointments & Follow-Ups",
+    "lblLabsTitle": "Lab Report & Biomarker Vault",
+    "lblRxVaultTitle": "Prescription & Report Photos",
+    "lblPinTitle": "App Privacy PIN Lock (Optional)",
+    "lblCourseDays": "Course Duration",
+    "tts": "en-IN",
+    "dir": "ltr",
+    "brandSub": "100% Offline Family Health Vault",
+    "welcomeSub": "100% Offline • Zero Ads • Family Medicine, Refill & Vitals Vault",
+    "welcomeBtn": "Open My Health Vault",
+    "todayGreeting": "Today's Medicine Plan",
+    "dosesSummary": "{taken} of {total} doses taken today",
+    "navToday": "Today",
+    "navMeds": "Meds",
+    "navVitals": "Vitals",
+    "navVault": "Vault",
+    "navPro": "Pro",
+    "lblQuickPresets": "Quick Add Presets",
+    "lblActiveMeds": "Active Medicines & Stock",
+    "lblLogVitals": "Log Vitals",
+    "lblTrend": "Trend & Recent Readings",
+    "lblDocReport": "Doctor Visit Summary Report",
+    "lblEmergency": "Emergency Health Card",
+    "btnTake": "Take",
+    "btnSkip": "Skip",
+    "btnRefill": "+ Refill",
+    "btnRemove": "Remove",
+    "btnAddFamily": "+ Family",
+    "btnCustom": "+ Custom",
+    "lblTaken": "Taken",
+    "lblSkipped": "Skipped",
+    "lblRefillSoon": "Refill Soon ({n} left)",
+    "lblStock": "Stock",
+    "lblSaveReading": "Save Reading",
+    "lblGenReport": "Generate Doctor Report (Print / PDF)",
+    "lblSaveEm": "Save Emergency Card",
+    "lblLang": "Language (Global Auto-Detect)",
+    "lblAlarmVoice": "Loud Alarm & Voice Reminder",
+    "lblTheme": "Appearance Theme",
+    "lblDisclaimer": "Wellness & Privacy Disclaimer",
+    "lblAddMed": "Add Medicine",
+    "lblSaveAlarm": "Save & Schedule Alarm",
+    "lblAddMember": "Add Family Member",
+    "lblAddProfile": "Add Profile",
+    "lblNoMeds": "No medicines added for this profile yet. Tap Meds below to add one.",
+    "btnClose": "Close",
+    "lblMedName": "Medicine Name",
+    "lblSlot": "Slot",
+    "lblPeriod": "Period (AM / PM)",
+    "lblHour": "Hour (1–12)",
+    "lblMin": "Minute (00–59)",
+    "lblPillStock": "Pill Stock (Qty)",
+    "lblInstr": "Instruction",
+    "optMorning": "Morning (4AM–12PM)",
+    "optAfternoon": "Afternoon (12PM–5PM)",
+    "optNight": "Night (5PM–4AM)",
+    "optAfterMeal": "After Meal",
+    "optBeforeMeal": "Before Meal",
+    "optEmpty": "Empty Stomach",
+    "optBedtime": "Bedtime",
+    "preBP": "BP Tablet",
+    "preBPSub": "Morning • 30 tabs",
+    "preSugar": "Sugar / Metformin",
+    "preSugarSub": "After Breakfast",
+    "preThyroid": "Thyroid",
+    "preThyroidSub": "Empty Stomach",
+    "preVit": "Vitamin / Supplement",
+    "preVitSub": "After Lunch",
+    "lblVitalType": "Type",
+    "lblVitalTiming": "Timing",
+    "lblSys": "Systolic (Upper)",
+    "lblDia": "Diastolic (Lower)",
+    "lblBlood": "Blood Group",
+    "lblEmPhone": "Emergency Contact",
+    "lblAllergies": "Allergies / Conditions",
+    "lblBackupTitle": "Offline Vault Backup",
+    "btnExport": "Export JSON",
+    "btnRestore": "Restore JSON",
+    "lblMemberName": "Name / Relation",
+    "btnTestAlarm": "Test Loud Alarm & Voice Now",
+    "notifBody": "Time for {who}: {med} ({note})"
+  },
+  "gu": {
+    "lblDailyWater": "💧 દૈનિક પાણી",
+    "lblHeatmapTitle": "30-દિવસની નિયમિતતા & સ્ટ્રીક",
+    "btnShareDaily": "📲 શેર કરો",
+    "lblApptsTitle": "ડૉક્ટર એપોઇન્ટમેન્ટ & રિમાઇન્ડર",
+    "lblLabsTitle": "લેબ રિપોર્ટ & બાયોમાર્કર વૉલ્ટ",
+    "lblRxVaultTitle": "પ્રિસ્ક્રિપ્શન & રિપોર્ટ ફોટા",
+    "lblPinTitle": "એપ પ્રાઇવસી PIN લોક (વૈકલ્પિક)",
+    "lblCourseDays": "કોર્સ સમયગાળો",
+    "tts": "gu-IN",
+    "dir": "ltr",
+    "brandSub": "૧૦૦% ઓફલાઇન ફેમિલી હેલ્થ વૉલ્ટ",
+    "welcomeSub": "૧૦૦% ઓફલાઇન • ઝીરો એડ્સ • પરિવારની દવા અને બીપી/શુગર ટ્રેકર",
+    "welcomeBtn": "મારું હેલ્થ વૉલ્ટ ખોલો",
+    "todayGreeting": "આજની દવાનો પ્લાન",
+    "dosesSummary": "આજે {total} માંથી {taken} ડોઝ લીધા",
+    "navToday": "આજે",
+    "navMeds": "દવાઓ",
+    "navVitals": "વાઇટલ્સ",
+    "navVault": "વૉલ્ટ",
+    "navPro": "પ્રો",
+    "lblQuickPresets": "ઝડપી દવા ઉમેરો",
+    "lblActiveMeds": "ચાલુ દવાઓ અને સ્ટોક",
+    "lblLogVitals": "બીપી / શુગર નોંધો",
+    "lblTrend": "ગ્રાફ અને તાજા રીડિંગ્સ",
+    "lblDocReport": "ડૉક્ટર વિઝિટ પીડીએફ રિપોર્ટ",
+    "lblEmergency": "ઇમરજન્સી હેલ્થ કાર્ડ",
+    "btnTake": "લીધી",
+    "btnSkip": "છોડો",
+    "btnRefill": "+ ઉમેરો",
+    "btnRemove": "હટાવો",
+    "btnAddFamily": "+ પરિવાર",
+    "btnCustom": "+ નવી દવા",
+    "lblTaken": "લીધેલ",
+    "lblSkipped": "છોડેલ",
+    "lblRefillSoon": "સ્ટોક ઓછો ({n} બાકી)",
+    "lblStock": "સ્ટોક",
+    "lblSaveReading": "રીડિંગ સેવ કરો",
+    "lblGenReport": "ડૉક્ટર રિપોર્ટ (PDF) બનાવો",
+    "lblSaveEm": "ઇમરજન્સી કાર્ડ સેવ કરો",
+    "lblLang": "ભાષા (Language)",
+    "lblAlarmVoice": "લાઉડ એલાર્મ અને વોઇસ રિમાઇન્ડર",
+    "lblTheme": "એપ થીમ",
+    "lblDisclaimer": "હેલ્થ અને પ્રાઇવસી ડિસ્ક્લેમર",
+    "lblAddMed": "નવી દવા ઉમેરો",
+    "lblSaveAlarm": "સેવ અને એલાર્મ સેટ કરો",
+    "lblAddMember": "પરિવારના સભ્ય ઉમેરો",
+    "lblAddProfile": "પ્રોફાઇલ ઉમેરો",
+    "lblNoMeds": "હજુ કોઈ દવા ઉમેરી નથી. નીચે 'દવાઓ' પર ટૅપ કરીને દવા ઉમેરો.",
+    "btnClose": "બંધ કરો",
+    "lblMedName": "દવાનું નામ",
+    "lblSlot": "સમય સ્લોટ",
+    "lblPeriod": "સમય (AM / PM)",
+    "lblHour": "કલાક (1–12)",
+    "lblMin": "મિનિટ (00–59)",
+    "lblPillStock": "દવાનો સ્ટોક (નંગ)",
+    "lblInstr": "સૂચના",
+    "optMorning": "સવાર (4AM–12PM)",
+    "optAfternoon": "બપોર (12PM–5PM)",
+    "optNight": "રાત્રે (5PM–4AM)",
+    "optAfterMeal": "જમ્યા પછી",
+    "optBeforeMeal": "જમ્યા પહેલા",
+    "optEmpty": "ખાલી પેટે",
+    "optBedtime": "સૂતા પહેલા",
+    "preBP": "બીપી ની ગોળી",
+    "preBPSub": "સવારે • ૩૦ ગોળી",
+    "preSugar": "શુગર / મેટફોર્મિન",
+    "preSugarSub": "નાસ્તા પછી",
+    "preThyroid": "થાઇરોઇડ",
+    "preThyroidSub": "ખાલી પેટે",
+    "preVit": "વિટામિન / સપ્લિમેન્ટ",
+    "preVitSub": "બપોરે જમ્યા પછી",
+    "lblVitalType": "પ્રકાર",
+    "lblVitalTiming": "સમય",
+    "lblSys": "ઉપરનું બીપી (Systolic)",
+    "lblDia": "નીચેનું બીપી (Diastolic)",
+    "lblBlood": "બ્લડ ગ્રુપ",
+    "lblEmPhone": "ઇમરજન્સી નંબર",
+    "lblAllergies": "એલર્જી / બીમારી",
+    "lblBackupTitle": "ઓફલાઇન વૉલ્ટ બેકઅપ",
+    "btnExport": "બેકઅપ સેવ કરો",
+    "btnRestore": "બેકઅપ પાછો લાવો",
+    "lblMemberName": "નામ / સંબંધ",
+    "btnTestAlarm": "લાઉડ એલાર્મ અને વોઇસ ટેસ્ટ કરો",
+    "notifBody": "{who} માટે દવાનો સમય: {med} ({note})"
+  },
+  "hi": {
+    "lblDailyWater": "💧 दैनिक पानी",
+    "lblHeatmapTitle": "30-दिन की नियमितता & स्ट्रीक",
+    "btnShareDaily": "📲 शेयर करें",
+    "lblApptsTitle": "डॉक्टर अपॉइंटमेंट & रिमाइंडर",
+    "lblLabsTitle": "लैब रिपोर्ट & बायोमार्कर वॉल्ट",
+    "lblRxVaultTitle": "प्रिस्क्रिप्शन & रिपोर्ट फोटो",
+    "lblPinTitle": "ऐप प्राइवेसी PIN लॉक (वैकल्पिक)",
+    "lblCourseDays": "कोर्स अवधि",
+    "tts": "hi-IN",
+    "dir": "ltr",
+    "brandSub": "100% ऑफ़लाइन फैमिली हेल्थ वॉल्ट",
+    "welcomeSub": "100% ऑफ़लाइन • बिना विज्ञापन • परिवार की दवा और बीपी/शुगर ट्रैकर",
+    "welcomeBtn": "मेरा हेल्थ वॉल्ट खोलें",
+    "todayGreeting": "आज की दवा योजना",
+    "dosesSummary": "आज {total} में से {taken} खुराक ली गई",
+    "navToday": "आज",
+    "navMeds": "दवाएं",
+    "navVitals": "वाइटल्स",
+    "navVault": "वॉल्ट",
+    "navPro": "प्रो",
+    "lblQuickPresets": "त्वरित दवा जोड़ें",
+    "lblActiveMeds": "सक्रिय दवाएं और स्टॉक",
+    "lblLogVitals": "बीपी / शुगर दर्ज करें",
+    "lblTrend": "ग्राफ़ और हाल के रिकॉर्ड",
+    "lblDocReport": "डॉक्टर विज़िट रिपोर्ट",
+    "lblEmergency": "आपातकालीन हेल्थ कार्ड",
+    "btnTake": "ली गई",
+    "btnSkip": "छोड़ें",
+    "btnRefill": "+ रीफिल",
+    "btnRemove": "हटाएं",
+    "btnAddFamily": "+ परिवार",
+    "btnCustom": "+ नई दवा",
+    "lblTaken": "ली गई",
+    "lblSkipped": "छोड़ी गई",
+    "lblRefillSoon": "जल्द खत्म ({n} शेष)",
+    "lblStock": "स्टॉक",
+    "lblSaveReading": "रीडिंग सेव करें",
+    "lblGenReport": "डॉक्टर रिपोर्ट (PDF) बनाएं",
+    "lblSaveEm": "आपातकालीन कार्ड सेव करें",
+    "lblLang": "भाषा (Language)",
+    "lblAlarmVoice": "तेज़ अलार्म और वॉयस रिमाइंडर",
+    "lblTheme": "ऐप थीम",
+    "lblDisclaimer": "स्वास्थ्य और गोपनीयता अस्वीकरण",
+    "lblAddMed": "दवा जोड़ें",
+    "lblSaveAlarm": "सेव और अलार्म सेट करें",
+    "lblAddMember": "परिवार का सदस्य जोड़ें",
+    "lblAddProfile": "प्रोफ़ाइल जोड़ें",
+    "lblNoMeds": "अभी कोई दवा नहीं जोड़ी गई है। दवा जोड़ने के लिए नीचे 'दवाएं' पर टैप करें।",
+    "btnClose": "बंद करें",
+    "lblMedName": "दवा का नाम",
+    "lblSlot": "समय स्लॉट",
+    "lblPeriod": "समय (AM / PM)",
+    "lblHour": "घंटा (1–12)",
+    "lblMin": "मिनट (00–59)",
+    "lblPillStock": "दवा स्टॉक (संख्या)",
+    "lblInstr": "निर्देश",
+    "optMorning": "सुबह (4AM–12PM)",
+    "optAfternoon": "दोपहर (12PM–5PM)",
+    "optNight": "रात (5PM–4AM)",
+    "optAfterMeal": "खाने के बाद",
+    "optBeforeMeal": "खाने से पहले",
+    "optEmpty": "खाली पेट",
+    "optBedtime": "सोने से पहले",
+    "preBP": "बीपी की गोली",
+    "preBPSub": "सुबह • 30 गोलियां",
+    "preSugar": "शुगर / मेटफॉर्मिन",
+    "preSugarSub": "नाश्ते के बाद",
+    "preThyroid": "थायरॉयड",
+    "preThyroidSub": "खाली पेट",
+    "preVit": "विटामिन / सप्लीमेंट",
+    "preVitSub": "दोपहर के बाद",
+    "lblVitalType": "प्रकार",
+    "lblVitalTiming": "समय",
+    "lblSys": "ऊपरी बीपी (Systolic)",
+    "lblDia": "निचला बीपी (Diastolic)",
+    "lblBlood": "ब्लड ग्रुप",
+    "lblEmPhone": "आपातकालीन नंबर",
+    "lblAllergies": "एलर्जी / बीमारी",
+    "lblBackupTitle": "ऑफ़लाइन वॉल्ट बैकअप",
+    "btnExport": "बैकअप सेव करें",
+    "btnRestore": "बैकअप रीस्टोर करें",
+    "lblMemberName": "नाम / रिश्ता",
+    "btnTestAlarm": "तेज़ अलार्म और आवाज़ टेस्ट करें",
+    "notifBody": "{who} की दवा का समय: {med} ({note})"
+  },
+  "es": {
+    "lblDailyWater": "💧 Agua Diaria",
+    "lblHeatmapTitle": "Adherencia 30 Días y Racha",
+    "btnShareDaily": "📲 Compartir",
+    "lblApptsTitle": "Citas Médicas y Seguimiento",
+    "lblLabsTitle": "Bóveda de Análisis y Laboratorio",
+    "lblRxVaultTitle": "Fotos de Recetas e Informes",
+    "lblPinTitle": "Bloqueo PIN de Privacidad",
+    "lblCourseDays": "Duración del Curso",
+    "tts": "es-ES",
+    "dir": "ltr",
+    "brandSub": "Bóveda de Salud Familiar Sin Conexión",
+    "welcomeSub": "100% Sin Conexión • Cero Anuncios • Medicinas y Signos Vitales",
+    "welcomeBtn": "Abrir Mi Bóveda",
+    "todayGreeting": "Plan de Medicinas de Hoy",
+    "dosesSummary": "{taken} de {total} dosis tomadas hoy",
+    "navToday": "Hoy",
+    "navMeds": "Medicina",
+    "navVitals": "Vitales",
+    "navVault": "Bóveda",
+    "navPro": "Pro",
+    "lblQuickPresets": "Añadir Rápido",
+    "lblActiveMeds": "Medicinas y Stock",
+    "lblLogVitals": "Registrar Signos",
+    "lblTrend": "Tendencia y Registros",
+    "lblDocReport": "Informe para el Médico",
+    "lblEmergency": "Tarjeta de Emergencia",
+    "btnTake": "Tomar",
+    "btnSkip": "Omitir",
+    "btnRefill": "+ Reponer",
+    "btnRemove": "Quitar",
+    "btnAddFamily": "+ Familia",
+    "btnCustom": "+ Nueva",
+    "lblTaken": "Tomada",
+    "lblSkipped": "Omitida",
+    "lblRefillSoon": "Reponer ({n} rest.)",
+    "lblStock": "Stock",
+    "lblSaveReading": "Guardar Registro",
+    "lblGenReport": "Generar Informe PDF",
+    "lblSaveEm": "Guardar Tarjeta",
+    "lblLang": "Idioma (Language)",
+    "lblAlarmVoice": "Alarma Fuerte y Voz",
+    "lblTheme": "Tema de Apariencia",
+    "lblDisclaimer": "Aviso de Bienestar y Privacidad",
+    "lblAddMed": "Añadir Medicina",
+    "lblSaveAlarm": "Guardar y Programar Alarma",
+    "lblAddMember": "Añadir Familiar",
+    "lblAddProfile": "Añadir Perfil",
+    "lblNoMeds": "Sin medicinas aún. Toca Medicina abajo para añadir una.",
+    "btnClose": "Cerrar",
+    "lblMedName": "Nombre de Medicina",
+    "lblSlot": "Horario",
+    "lblPeriod": "Período (AM / PM)",
+    "lblHour": "Hora (1–12)",
+    "lblMin": "Minuto (00–59)",
+    "lblPillStock": "Cantidad (Stock)",
+    "lblInstr": "Instrucción",
+    "optMorning": "Mañana (4AM–12PM)",
+    "optAfternoon": "Tarde (12PM–5PM)",
+    "optNight": "Noche (5PM–4AM)",
+    "optAfterMeal": "Después de comer",
+    "optBeforeMeal": "Antes de comer",
+    "optEmpty": "En ayunas",
+    "optBedtime": "Al dormir",
+    "preBP": "Pastilla Presión",
+    "preBPSub": "Mañana • 30 tabs",
+    "preSugar": "Diabetes / Metformina",
+    "preSugarSub": "Tras desayuno",
+    "preThyroid": "Tiroides",
+    "preThyroidSub": "En ayunas",
+    "preVit": "Vitaminas",
+    "preVitSub": "Tras almuerzo",
+    "lblVitalType": "Tipo",
+    "lblVitalTiming": "Momento",
+    "lblSys": "Sistólica",
+    "lblDia": "Diastólica",
+    "lblBlood": "Grupo Sanguíneo",
+    "lblEmPhone": "Contacto Emergencia",
+    "lblAllergies": "Alergias / Condiciones",
+    "lblBackupTitle": "Copia de Seguridad",
+    "btnExport": "Exportar JSON",
+    "btnRestore": "Restaurar JSON",
+    "lblMemberName": "Nombre / Relación",
+    "btnTestAlarm": "Probar Alarma y Voz",
+    "notifBody": "Hora de medicina para {who}: {med} ({note})"
+  },
+  "fr": {
+    "lblDailyWater": "💧 Eau Quotidienne",
+    "lblHeatmapTitle": "Suivi 30 Jours & Série",
+    "btnShareDaily": "📲 Partager",
+    "lblApptsTitle": "Rendez-vous Médicaux",
+    "lblLabsTitle": "Coffre Analyses & Labo",
+    "lblRxVaultTitle": "Photos Ordonnances & Bilans",
+    "lblPinTitle": "Verrouillage PIN Privé",
+    "lblCourseDays": "Durée du Traitement",
+    "tts": "fr-FR",
+    "dir": "ltr",
+    "brandSub": "Coffre Santé Familial Hors Ligne",
+    "welcomeSub": "100% Hors Ligne • Zéro Pub • Suivi Médicaments & Constantes",
+    "welcomeBtn": "Ouvrir Mon Coffre",
+    "todayGreeting": "Plan Médicaments du Jour",
+    "dosesSummary": "{taken} sur {total} doses prises aujourd'hui",
+    "navToday": "Auj.",
+    "navMeds": "Médic.",
+    "navVitals": "Const.",
+    "navVault": "Coffre",
+    "navPro": "Pro",
+    "lblQuickPresets": "Ajout Rapide",
+    "lblActiveMeds": "Médicaments & Stock",
+    "lblLogVitals": "Saisir Constantes",
+    "lblTrend": "Tendance & Mesures",
+    "lblDocReport": "Rapport Médical PDF",
+    "lblEmergency": "Carte d'Urgence",
+    "btnTake": "Prendre",
+    "btnSkip": "Passer",
+    "btnRefill": "+ Stock",
+    "btnRemove": "Suppr.",
+    "btnAddFamily": "+ Famille",
+    "btnCustom": "+ Nouveau",
+    "lblTaken": "Prise",
+    "lblSkipped": "Passée",
+    "lblRefillSoon": "Stock bas ({n})",
+    "lblStock": "Stock",
+    "lblSaveReading": "Enregistrer",
+    "lblGenReport": "Générer Rapport PDF",
+    "lblSaveEm": "Enregistrer Carte",
+    "lblLang": "Langue (Language)",
+    "lblAlarmVoice": "Alarme Forte & Voix",
+    "lblTheme": "Thème Visuel",
+    "lblDisclaimer": "Avertissement Bien-être & Vie Privée",
+    "lblAddMed": "Ajouter Médicament",
+    "lblSaveAlarm": "Enregistrer & Alarme",
+    "lblAddMember": "Ajouter un Proche",
+    "lblAddProfile": "Ajouter Profil",
+    "lblNoMeds": "Aucun médicament. Appuyez sur Médic. ci-dessous pour en ajouter.",
+    "btnClose": "Fermer",
+    "lblMedName": "Nom du Médicament",
+    "lblSlot": "Créneau",
+    "lblPeriod": "Période (AM / PM)",
+    "lblHour": "Heure (1–12)",
+    "lblMin": "Minute (00–59)",
+    "lblPillStock": "Stock (Qté)",
+    "lblInstr": "Instruction",
+    "optMorning": "Matin (4AM–12PM)",
+    "optAfternoon": "Après-midi (12PM–5PM)",
+    "optNight": "Nuit (5PM–4AM)",
+    "optAfterMeal": "Après repas",
+    "optBeforeMeal": "Avant repas",
+    "optEmpty": "À jeun",
+    "optBedtime": "Au coucher",
+    "preBP": "Tension (BP)",
+    "preBPSub": "Matin • 30 comp.",
+    "preSugar": "Diabète / Metformine",
+    "preSugarSub": "Après petit-déj.",
+    "preThyroid": "Thyroïde",
+    "preThyroidSub": "À jeun",
+    "preVit": "Vitamines",
+    "preVitSub": "Après déjeuner",
+    "lblVitalType": "Type",
+    "lblVitalTiming": "Moment",
+    "lblSys": "Systolique",
+    "lblDia": "Diastolique",
+    "lblBlood": "Groupe Sanguin",
+    "lblEmPhone": "Contact Urgence",
+    "lblAllergies": "Allergies / Notes",
+    "lblBackupTitle": "Sauvegarde Hors Ligne",
+    "btnExport": "Exporter JSON",
+    "btnRestore": "Restaurer JSON",
+    "lblMemberName": "Nom / Lien",
+    "btnTestAlarm": "Tester Alarme & Voix",
+    "notifBody": "Heure du médicament pour {who} : {med} ({note})"
+  },
+  "ar": {
+    "lblDailyWater": "💧 شرب الماء اليومي",
+    "lblHeatmapTitle": "الالتزام لـ 30 يوماً",
+    "btnShareDaily": "📲 مشاركة",
+    "lblApptsTitle": "مواعيد الطبيب والمتابعة",
+    "lblLabsTitle": "سجل التحاليل الطبية",
+    "lblRxVaultTitle": "صور الوصفات والتقارير",
+    "lblPinTitle": "قفل الخصوصية (PIN)",
+    "lblCourseDays": "مدة العلاج",
+    "tts": "ar-SA",
+    "dir": "rtl",
+    "brandSub": "خزنة صحة العائلة بدون إنترنت",
+    "welcomeSub": "100% بدون إنترنت • بدون إعلانات • متابعة الأدوية والمؤشرات الحيوية",
+    "welcomeBtn": "افتح خزنتي الصحية",
+    "todayGreeting": "خطة أدوية اليوم",
+    "dosesSummary": "تم تناول {taken} من أصل {total} جرعات اليوم",
+    "navToday": "اليوم",
+    "navMeds": "الأدوية",
+    "navVitals": "المؤشرات",
+    "navVault": "الخزنة",
+    "navPro": "برو",
+    "lblQuickPresets": "إضافة سريعة",
+    "lblActiveMeds": "الأدوية والمخزون",
+    "lblLogVitals": "تسجيل القياس",
+    "lblTrend": "الرسم البياني والقراءات",
+    "lblDocReport": "تقرير زيارة الطبيب",
+    "lblEmergency": "بطاقة الطوارئ",
+    "btnTake": "تأكيد",
+    "btnSkip": "تخطي",
+    "btnRefill": "+ تعبئة",
+    "btnRemove": "حذف",
+    "btnAddFamily": "+ عائلة",
+    "btnCustom": "+ دواء",
+    "lblTaken": "تم التناول",
+    "lblSkipped": "تم التخطي",
+    "lblRefillSoon": "قرب النفاد ({n})",
+    "lblStock": "المخزون",
+    "lblSaveReading": "حفظ القراءة",
+    "lblGenReport": "إنشاء تقرير PDF",
+    "lblSaveEm": "حفظ بطاقة الطوارئ",
+    "lblLang": "اللغة (Language)",
+    "lblAlarmVoice": "منبه قوي وتذكير صوتي",
+    "lblTheme": "مظهر التطبيق",
+    "lblDisclaimer": "إخلاء مسؤولية الصحة والخصوصية",
+    "lblAddMed": "إضافة دواء",
+    "lblSaveAlarm": "حفظ وضبط المنبه",
+    "lblAddMember": "إضافة فرد عائلة",
+    "lblAddProfile": "إضافة ملف",
+    "lblNoMeds": "لا توجد أدوية بعد. اضغط على الأدوية بالأسفل للإضافة.",
+    "btnClose": "إغلاق",
+    "lblMedName": "اسم الدواء",
+    "lblSlot": "الفترة",
+    "lblPeriod": "صباحاً / مساءً",
+    "lblHour": "الساعة (1–12)",
+    "lblMin": "الدقيقة (00–59)",
+    "lblPillStock": "المخزون (الكمية)",
+    "lblInstr": "التعليمات",
+    "optMorning": "صباحاً (4AM–12PM)",
+    "optAfternoon": "ظهراً (12PM–5PM)",
+    "optNight": "مساءً (5PM–4AM)",
+    "optAfterMeal": "بعد الأكل",
+    "optBeforeMeal": "قبل الأكل",
+    "optEmpty": "على الريق",
+    "optBedtime": "قبل النوم",
+    "preBP": "دواء الضغط",
+    "preBPSub": "صباحاً • 30 قرص",
+    "preSugar": "دواء السكري",
+    "preSugarSub": "بعد الفطور",
+    "preThyroid": "الغدة الدرقية",
+    "preThyroidSub": "على الريق",
+    "preVit": "فيتامينات",
+    "preVitSub": "بعد الغداء",
+    "lblVitalType": "النوع",
+    "lblVitalTiming": "التوقيت",
+    "lblSys": "الضغط العالي",
+    "lblDia": "الضغط المنخفض",
+    "lblBlood": "فصيلة الدم",
+    "lblEmPhone": "رقم الطوارئ",
+    "lblAllergies": "الحساسية / الحالات",
+    "lblBackupTitle": "نسخ احتياطي للبيانات",
+    "btnExport": "تصدير JSON",
+    "btnRestore": "استعادة JSON",
+    "lblMemberName": "الاسم / الصلة",
+    "btnTestAlarm": "اختبار المنبه والصوت",
+    "notifBody": "موعد دواء {who}: {med} ({note})"
+  }
+};
+function tr(key) {
+  const lang = I18N[db.lang] || I18N.en;
+  return lang[key] || I18N.en[key] || key;
+}
+
+function detectDefaultLang() {
+  const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  return I18N[nav] ? nav : 'en';
+}
+
+let db = loadDB();
+
+function loadDB() {
+  let data = null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) data = JSON.parse(raw);
+  } catch (e) {}
+  if (!data) {
+    data = {
+      firstOpened: Date.now(),
+      isPro: false,
+      theme: 'dark',
+      lang: detectDefaultLang(),
+      voiceEnabled: true,
+      activeProfileId: 'self',
+      profiles: [{ id: 'self', name: 'Self', blood: '', phone: '', allergies: '' }],
+      meds: [],
+      logs: {},
+      vitals: [],
+      labs: []
+    };
+  }
+  if (!Array.isArray(data.labs)) data.labs = [];
+  if (!Array.isArray(data.appointments)) data.appointments = [];
+  if (!data.water || typeof data.water !== 'object') data.water = {};
+  if (!Array.isArray(data.rxPhotos)) data.rxPhotos = [];
+  if (!Array.isArray(data.meds)) data.meds = [];
+  if (!Array.isArray(data.vitals)) data.vitals = [];
+  if (!data.logs || typeof data.logs !== 'object') data.logs = {};
+  return data;
+}
+
+function saveDB() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+}
+
+function closeSplash() {
+  document.getElementById('welcomeSplash').classList.add('hide');
+}
+function openSplash() {
+  document.getElementById('welcomeSplash').classList.remove('hide');
+}
+
+function setLanguage(code) {
+  db.lang = I18N[code] ? code : 'en';
+  saveDB();
+  renderAll();
+  showToast('Language updated');
+}
+
+function applyLanguage() {
+  const t = I18N[db.lang] || I18N.en;
+  document.documentElement.dir = t.dir;
+  const ids = ['brandSub','welcomeSub','todayGreeting','navToday','navMeds','navVitals','navVault','navPro','lblQuickPresets','lblActiveMeds','lblLogVitals','lblTrend','lblDocReport','lblEmergency','btnCustom','lblGenReport','lblSaveEm','lblLang','lblAlarmVoice','lblTheme','lblDisclaimer','lblAddMed','lblSaveAlarm','lblAddMember','lblAddProfile','preBP','preBPSub','preSugar','preSugarSub','preThyroid','preThyroidSub','preVit','preVitSub','lblVitalType','lblVitalTiming','lblSys','lblDia','lblBlood','lblEmPhone','lblAllergies','lblBackupTitle','btnExport','btnTestAlarm','lblMedName','lblSlot','optMorning','optAfternoon','optNight','lblPeriod','lblHour','lblMin','lblPillStock','lblInstr','optAfterMeal','optBeforeMeal','optEmpty','optBedtime','lblMemberName','lblDailyWater','lblHeatmapTitle','btnShareDaily','lblApptsTitle','lblLabsTitle','lblRxVaultTitle','lblPinTitle','lblCourseDays'];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && t[id]) el.textContent = t[id];
+  });
+  const bsv = document.getElementById('btnSaveVital');
+  if (bsv && t.lblSaveReading) bsv.textContent = t.lblSaveReading;
+  const bcm = document.getElementById('btnCloseMed');
+  if (bcm && t.btnClose) bcm.textContent = t.btnClose;
+  const wb = document.getElementById('welcomeStartBtn');
+  if (wb) wb.textContent = t.welcomeBtn;
+  const ls = document.getElementById('langSelect');
+  if (ls) ls.value = db.lang || 'en';
+}
+
+function daysUsed() {
+  return Math.floor((Date.now() - db.firstOpened) / (1000 * 60 * 60 * 24));
+}
+
+function hasProAccess() {
+  return db.isPro || daysUsed() < TRIAL_DAYS;
+}
+
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.querySelector(`.nav-btn[data-tab="${name}"]`).classList.add('active');
+  renderAll();
+}
+
+function setTheme(t) {
+  db.theme = t;
+  saveDB();
+  applyTheme();
+}
+
+function applyTheme() {
+  document.body.classList.remove('theme-ivory', 'theme-slate');
+  if (db.theme === 'ivory') document.body.classList.add('theme-ivory');
+  if (db.theme === 'slate') document.body.classList.add('theme-slate');
+}
+
+function renderProfiles() {
+  const wrap = document.getElementById('profileStrip');
+  wrap.innerHTML = db.profiles.map(p => {
+    const delBtn = p.id !== 'self'
+      ? `<span class="prof-del" title="Delete ${esc(p.name)}" onclick="deleteProfile('${p.id}', event)">✕</span>`
+      : '';
+    return `<button class="prof-chip ${p.id === db.activeProfileId ? 'active' : ''}" onclick="selectProfile('${p.id}')">${esc(p.name)}${delBtn}</button>`;
+  }).join('') + `<button class="prof-chip add" onclick="openProfModal()">${tr('btnAddFamily')}</button>`;
+}
+
+let _pendingConfirmFn = null;
+function openConfirmModal(title, body, onConfirm) {
+  _pendingConfirmFn = onConfirm;
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmBody').textContent = body;
+  document.getElementById('confirmModal').classList.add('open');
+}
+function closeConfirmModal() {
+  _pendingConfirmFn = null;
+  document.getElementById('confirmModal').classList.remove('open');
+}
+async function runConfirmedAction() {
+  const fn = _pendingConfirmFn;
+  closeConfirmModal();
+  if (typeof fn === 'function') await fn();
+}
+
+function deleteProfile(id, ev) {
+  if (ev) ev.stopPropagation();
+  if (id === 'self') return;
+  const prof = db.profiles.find(p => p.id === id);
+  if (!prof) return;
+  openConfirmModal(
+    'Delete Profile?',
+    `Are you sure you want to delete "${prof.name}"? All medicines, vitals, lab reports, and alarms for this profile will be permanently removed.`,
+    async () => {
+      const profMeds = db.meds.filter(m => m.profileId === id);
+      for (const m of profMeds) {
+        await cancelMedNotifications(m.id);
+      }
+      db.meds = db.meds.filter(m => m.profileId !== id);
+      db.vitals = db.vitals.filter(v => v.profileId !== id);
+      db.labs = (db.labs || []).filter(l => l.profileId !== id);
+      db.rxPhotos = (db.rxPhotos || []).filter(r => r.profileId !== id);
+      for (const a of (db.appointments || []).filter(x => x.profileId === id)) {
+        try {
+          const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+          const bid = getNotifId(a.id);
+          if (LN) await LN.cancel({ notifications: [{ id: bid }, { id: bid + 1 }] });
+        } catch (e) {}
+      }
+      db.appointments = (db.appointments || []).filter(a => a.profileId !== id);
+      db.profiles = db.profiles.filter(p => p.id !== id);
+      if (db.activeProfileId === id) db.activeProfileId = 'self';
+      saveDB();
+      renderAll();
+      updateAlarmStatusDisplay();
+      showToast(`Removed ${prof.name}`);
+    }
+  );
+}
+
+function addWater(delta) {
+  const k = todayKey();
+  const wk = `${k}_${db.activeProfileId}`;
+  const cur = (db.water && db.water[wk]) || 0;
+  const next = Math.max(0, Math.min(20, cur + delta));
+  if (!db.water) db.water = {};
+  db.water[wk] = next;
+  saveDB();
+  renderWater();
+}
+function renderWater() {
+  const el = document.getElementById('waterCountText');
+  if (!el) return;
+  const wk = `${todayKey()}_${db.activeProfileId}`;
+  const cur = (db.water && db.water[wk]) || 0;
+  el.textContent = `${cur} / 8 glasses`;
+}
+
+function saveAppPin() {
+  const val = (document.getElementById('pinSetupInput').value || '').trim();
+  if (!/^\d{4}$/.test(val)) return showToast('Enter a valid 4-digit PIN');
+  db.appPin = val;
+  saveDB();
+  document.getElementById('pinSetupInput').value = '';
+  renderPinStatus();
+  showToast('4-Digit Privacy PIN Enabled');
+}
+function disableAppPin() {
+  delete db.appPin;
+  saveDB();
+  renderPinStatus();
+  showToast('PIN Lock Disabled');
+}
+function renderPinStatus() {
+  const st = document.getElementById('pinStatusText');
+  const btn = document.getElementById('btnDisablePin');
+  if (!st || !btn) return;
+  if (db.appPin) {
+    st.textContent = 'PIN Lock is ACTIVE (4-digit PIN set).';
+    btn.style.display = 'block';
+  } else {
+    st.textContent = 'PIN Lock is currently OFF.';
+    btn.style.display = 'none';
+  }
+}
+function unlockWithPin() {
+  const entered = (document.getElementById('pinUnlockInput').value || '').trim();
+  if (entered === db.appPin) {
+    document.getElementById('pinLockModal').classList.remove('open');
+    document.getElementById('pinUnlockInput').value = '';
+  } else {
+    showToast('Incorrect PIN');
+  }
+}
+
+function selectProfile(id) {
+  db.activeProfileId = id;
+  saveDB();
+  renderAll();
+}
+
+function openProfModal() {
+  if (!hasProAccess() && db.profiles.length >= 1) {
+    showToast('Family profiles require Pro');
+    switchTab('settings');
+    return;
+  }
+  document.getElementById('profModal').classList.add('open');
+}
+function closeProfModal() { document.getElementById('profModal').classList.remove('open'); }
+
+function saveProfile() {
+  const name = document.getElementById('pName').value.trim();
+  if (!name) return showToast('Enter member name');
+  const id = 'p_' + Date.now();
+  db.profiles.push({ id, name, blood: '', phone: '', allergies: '' });
+  db.activeProfileId = id;
+  saveDB();
+  document.getElementById('pName').value = '';
+  closeProfModal();
+  renderAll();
+  showToast('Added ' + name);
+}
+
+let _pickedPeriod = 'AM';
+function initTimeDropdowns() {
+  const hSel = document.getElementById('mHour');
+  const mSel = document.getElementById('mMin');
+  if (!hSel || hSel.options.length) return;
+  for (let h = 1; h <= 12; h++) {
+    const o = document.createElement('option');
+    o.value = h; o.textContent = String(h).padStart(2, '0');
+    hSel.appendChild(o);
+  }
+  for (let m = 0; m < 60; m++) {
+    const o = document.createElement('option');
+    o.value = m; o.textContent = String(m).padStart(2, '0');
+    mSel.appendChild(o);
+  }
+}
+function setPeriod(p) {
+  _pickedPeriod = p;
+  document.getElementById('btnAM').className = 'ampm-btn' + (p === 'AM' ? ' active-am' : '');
+  document.getElementById('btnPM').className = 'ampm-btn' + (p === 'PM' ? ' active-pm' : '');
+  document.getElementById('slotWarnBox').style.display = 'none';
+}
+function onSlotChange() {
+  const slot = document.getElementById('mSlot').value;
+  if (slot === 'Morning') { setPeriod('AM'); document.getElementById('mHour').value = 8; document.getElementById('mMin').value = 0; }
+  else if (slot === 'Afternoon') { setPeriod('PM'); document.getElementById('mHour').value = 1; document.getElementById('mMin').value = 30; }
+  else { setPeriod('PM'); document.getElementById('mHour').value = 9; document.getElementById('mMin').value = 0; }
+}
+function setPickerFrom24h(timeStr) {
+  initTimeDropdowns();
+  const [hh, mm] = (timeStr || '08:00').split(':').map(Number);
+  const p = hh >= 12 ? 'PM' : 'AM';
+  const h12 = (hh % 12) || 12;
+  setPeriod(p);
+  document.getElementById('mHour').value = h12;
+  document.getElementById('mMin').value = mm || 0;
+}
+function get24hFromPicker() {
+  const h12 = parseInt(document.getElementById('mHour').value || '8', 10);
+  const mm = parseInt(document.getElementById('mMin').value || '0', 10);
+  let hh = h12 % 12;
+  if (_pickedPeriod === 'PM') hh += 12;
+  return { hh, mm, str: String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') };
+}
+
+let _pendingMedPhoto = '';
+
+function onFreqChange() {
+  const freq = document.getElementById('mFreq').value;
+  document.getElementById('weekDaysWrap').style.display = freq === 'weekdays' ? 'block' : 'none';
+  document.getElementById('intervalWrap').style.display = freq === 'interval' ? 'grid' : 'none';
+}
+function toggleDayChip(btn) {
+  btn.classList.toggle('active');
+}
+function clearMedPhoto() {
+  _pendingMedPhoto = '';
+  const inp = document.getElementById('mPhotoInput');
+  if (inp) inp.value = '';
+  document.getElementById('mPhotoPreviewWrap').style.display = 'none';
+  document.getElementById('mPhotoLabel').textContent = '📷 Add Photo';
+}
+function handleMedPhoto(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 320;
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      _pendingMedPhoto = canvas.toDataURL('image/jpeg', 0.72);
+      document.getElementById('mPhotoPreview').src = _pendingMedPhoto;
+      document.getElementById('mPhotoPreviewWrap').style.display = 'block';
+      document.getElementById('mPhotoLabel').textContent = '✅ Photo Ready';
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+function openPhotoModal(title, src) {
+  document.getElementById('photoModalTitle').textContent = title || 'Pill Photo';
+  document.getElementById('photoModalImg').src = src;
+  document.getElementById('photoModal').classList.add('open');
+}
+function closePhotoModal() {
+  document.getElementById('photoModal').classList.remove('open');
+}
+
+function parseLocalDate(dateStr, fallbackTs) {
+  if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d, 0, 0, 0, 0);
+  }
+  const dt = new Date(fallbackTs || Date.now());
+  dt.setHours(0, 0, 0, 0);
+  return dt;
+}
+
+function isMedDueOnDate(med, dateObj) {
+  const freq = med.freq || 'daily';
+  if (freq === 'sos') return false;
+  const s = parseLocalDate(med.startDate, med.startTs);
+  const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 0, 0, 0, 0);
+  const diffDays = Math.round((d.getTime() - s.getTime()) / 86400000);
+  if (diffDays < 0) return false;
+  const cDays = parseInt(med.courseDays || '0', 10);
+  if (cDays > 0 && diffDays >= cDays) return false;
+  if (freq === 'daily') return true;
+  if (freq === 'weekdays') {
+    const days = Array.isArray(med.days) ? med.days : [0, 1, 2, 3, 4, 5, 6];
+    return days.includes(d.getDay());
+  }
+  if (freq === 'interval' || freq === 'alternate') {
+    const step = freq === 'alternate' ? 2 : Math.max(2, parseInt(med.intervalDays || '4', 10));
+    return (diffDays % step) === 0;
+  }
+  return true;
+}
+
+function openMedModal(name = '', slot = 'Morning', time = '08:00', stock = 30) {
+  const profMeds = db.meds.filter(m => m.profileId === db.activeProfileId).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  if (!hasProAccess() && profMeds.length >= FREE_MAX_MEDS) {
+    showToast('Free tier limit: 3 medicines. Upgrade to Pro!');
+    switchTab('settings');
+    return;
+  }
+  document.getElementById('mEditId').value = '';
+  document.getElementById('lblAddMed').textContent = tr('lblAddMed') || 'Add Medicine';
+  document.getElementById('mName').value = name;
+  document.getElementById('mSlot').value = slot;
+  setPickerFrom24h(time);
+  document.getElementById('mStock').value = stock;
+  document.getElementById('mFreq').value = 'daily';
+  document.getElementById('mStartDate').value = todayKey();
+  document.getElementById('mIntervalDays').value = 4;
+  document.getElementById('mCourseDays').value = '0';
+  document.getElementById('mAdvanceMins').value = '5';
+  onFreqChange();
+  document.querySelectorAll('#weekDaysChips .day-chip').forEach(c => c.classList.add('active'));
+  document.getElementById('mExpiry').value = '';
+  document.getElementById('mGapNote').value = '';
+  clearMedPhoto();
+  document.getElementById('slotWarnBox').style.display = 'none';
+  document.getElementById('medModal').classList.add('open');
+}
+
+function editMed(medId) {
+  const m = db.meds.find(x => x.id === medId);
+  if (!m) return;
+  document.getElementById('mEditId').value = m.id;
+  document.getElementById('lblAddMed').textContent = 'Edit Medicine';
+  document.getElementById('mName').value = m.name || '';
+  document.getElementById('mSlot').value = m.slot || 'Morning';
+  setPickerFrom24h(m.time || '08:00');
+  document.getElementById('mStock').value = m.stock || 30;
+  document.getElementById('mNote').value = m.note || 'After Meal';
+  const freqVal = m.freq === 'alternate' ? 'interval' : (m.freq || 'daily');
+  document.getElementById('mFreq').value = freqVal;
+  document.getElementById('mStartDate').value = m.startDate || todayKey();
+  document.getElementById('mIntervalDays').value = m.freq === 'alternate' ? 2 : (m.intervalDays || 4);
+  document.getElementById('mCourseDays').value = String(m.courseDays || 0);
+  document.getElementById('mAdvanceMins').value = String(m.advanceMins !== undefined ? m.advanceMins : 5);
+  onFreqChange();
+  const activeDays = Array.isArray(m.days) ? m.days : [0, 1, 2, 3, 4, 5, 6];
+  document.querySelectorAll('#weekDaysChips .day-chip').forEach(c => {
+    const d = parseInt(c.getAttribute('data-day'), 10);
+    c.classList.toggle('active', activeDays.includes(d));
+  });
+  document.getElementById('mExpiry').value = m.expiry || '';
+  document.getElementById('mGapNote').value = m.gapNote || '';
+  _pendingMedPhoto = m.photo || '';
+  if (_pendingMedPhoto) {
+    document.getElementById('mPhotoPreview').src = _pendingMedPhoto;
+    document.getElementById('mPhotoPreviewWrap').style.display = 'block';
+    document.getElementById('mPhotoLabel').textContent = '✅ Photo Ready';
+  } else {
+    clearMedPhoto();
+  }
+  document.getElementById('slotWarnBox').style.display = 'none';
+  document.getElementById('medModal').classList.add('open');
+}
+
+function closeMedModal() { document.getElementById('medModal').classList.remove('open'); }
+
+async function saveMedicine() {
+  const editId = document.getElementById('mEditId').value;
+  const name = document.getElementById('mName').value.trim();
+  const slot = document.getElementById('mSlot').value;
+  const { hh, str: time } = get24hFromPicker();
+  const stock = parseInt(document.getElementById('mStock').value || '30', 10);
+  const note = document.getElementById('mNote').value;
+  const freq = document.getElementById('mFreq').value || 'daily';
+  const startDate = document.getElementById('mStartDate').value || todayKey();
+  const intervalDays = Math.max(2, parseInt(document.getElementById('mIntervalDays').value || '4', 10));
+  const courseDays = parseInt(document.getElementById('mCourseDays').value || '0', 10);
+  const advanceMins = parseInt(document.getElementById('mAdvanceMins').value || '5', 10);
+  const expiry = document.getElementById('mExpiry').value || '';
+  const gapNote = document.getElementById('mGapNote').value.trim();
+  const days = Array.from(document.querySelectorAll('#weekDaysChips .day-chip.active')).map(c => parseInt(c.getAttribute('data-day'), 10));
+  if (!name) return showToast('Enter medicine name');
+  if (freq === 'weekdays' && !days.length) return showToast('Select at least 1 day');
+
+  if (freq !== 'sos') {
+    const warnBox = document.getElementById('slotWarnBox');
+    let errMsg = '';
+    if (slot === 'Morning' && !(hh >= 4 && hh < 12)) {
+      errMsg = '⚠️ Morning slot requires a time between 4:00 AM and 11:59 AM (or change the Slot).';
+    } else if (slot === 'Afternoon' && !(hh >= 12 && hh < 17)) {
+      errMsg = '⚠️ Afternoon slot requires a time between 12:00 PM and 4:59 PM (or change the Slot).';
+    } else if (slot === 'Night' && !(hh >= 17 || hh < 4)) {
+      errMsg = '⚠️ Night slot requires a time between 5:00 PM and 3:59 AM (or change the Slot).';
+    }
+    if (errMsg) {
+      warnBox.textContent = errMsg;
+      warnBox.style.display = 'block';
+      showToast('Slot and Time do not match!');
+      return;
+    }
+    warnBox.style.display = 'none';
+  }
+
+  let med;
+  if (editId) {
+    med = db.meds.find(x => x.id === editId);
+    if (med) {
+      Object.assign(med, { name, slot, time, stock, note, freq, startDate, intervalDays, courseDays, advanceMins, days, expiry, gapNote, photo: _pendingMedPhoto || '' });
+    }
+  }
+  if (!med) {
+    med = {
+      id: 'm_' + Date.now(),
+      profileId: db.activeProfileId,
+      name, slot, time, stock, note,
+      freq, startDate, intervalDays, courseDays, advanceMins, days, expiry, gapNote,
+      photo: _pendingMedPhoto || '',
+      startTs: Date.now()
+    };
+    db.meds.push(med);
+  }
+  saveDB();
+  closeMedModal();
+  await cancelMedNotifications(med.id);
+  if (freq !== 'sos') await scheduleMedNotification(med);
+  renderAll();
+  updateAlarmStatusDisplay();
+  showToast(editId ? 'Medicine updated & alarm scheduled' : 'Medicine saved & alarm scheduled');
+}
+
+function getNotifId(medId) {
+  let h = 0;
+  for (let i = 0; i < String(medId).length; i++) {
+    h = ((h << 5) - h + String(medId).charCodeAt(i)) | 0;
+  }
+  return (Math.abs(h) % 100000000) + 1000;
+}
+
+async function ensureExactAlarmPermission() {
+  try {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (!LN || !LN.checkExactNotificationSetting) return true;
+    const res = await LN.checkExactNotificationSetting();
+    if (res && res.exact_alarm !== 'granted') {
+      if (LN.changeExactNotificationSetting) {
+        await LN.changeExactNotificationSetting();
+      }
+      return false;
+    }
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+let _notifChannelReady = false;
+let _notifSetupRunning = false;
+async function setupNotificationChannel() {
+  if (_notifSetupRunning) return;
+  _notifSetupRunning = true;
+  try {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (!LN) return;
+    await LN.requestPermissions();
+    await LN.createChannel({
+      id: 'carevault_pre_v5',
+      name: 'Advance Dose Reminders',
+      description: 'Gentle advance notification before medicine time',
+      importance: 4,
+      visibility: 1,
+      vibration: true
+    });
+    await LN.createChannel({
+      id: 'carevault_alarm_v5',
+      name: 'Loud Medicine Alarms',
+      description: 'Loud alarm chime when medicine is due',
+      importance: 5,
+      visibility: 1,
+      sound: 'carevault_alarm.wav',
+      vibration: true
+    });
+    await LN.createChannel({
+      id: 'carevault_overdue_v5',
+      name: 'Loud Overdue Alarms',
+      description: 'Loud alarm chime when medicine is overdue',
+      importance: 5,
+      visibility: 1,
+      sound: 'carevault_overdue.wav',
+      vibration: true
+    });
+    if (!_notifChannelReady) {
+      _notifChannelReady = true;
+      LN.addListener('localNotificationReceived', (notif) => {
+        if (notif.channelId === 'carevault_alarm_v5' || notif.channelId === 'carevault_overdue_v5' || notif.channelId === 'carevault_alarm_v4' || notif.channelId === 'carevault_alarm_v3' || notif.channelId === 'carevault_alarm_v2') {
+          const medId = notif.extra && notif.extra.medId;
+          const med = medId ? db.meds.find(m => m.id === medId) : null;
+          if (med) {
+            const prof = db.profiles.find(p => p.id === med.profileId);
+            const who = prof ? prof.name : 'Family';
+            startContinuousAlarm(med, who, notif.body || `Time for ${who}: ${med.name}`);
+            scheduleMedNotification(med, true).catch(() => {});
+          } else {
+            triggerAlarmAndVoice(notif.body || 'Time for your medicine');
+          }
+        }
+      });
+      LN.addListener('localNotificationActionPerformed', (act) => {
+        const notif = act.notification || {};
+        const medId = notif.extra && notif.extra.medId;
+        const med = medId ? db.meds.find(m => m.id === medId) : null;
+        if (med) {
+          const prof = db.profiles.find(p => p.id === med.profileId);
+          const who = prof ? prof.name : 'Family';
+          startContinuousAlarm(med, who, notif.body || `Time for ${who}: ${med.name}`);
+        } else {
+          triggerAlarmAndVoice(notif.body || 'Time for your medicine');
+        }
+      });
+    }
+    await rescheduleAllMeds();
+    updateAlarmStatusDisplay();
+  } catch (e) {
+    console.error('setupNotificationChannel error', e);
+  } finally {
+    _notifSetupRunning = false;
+  }
+}
+
+window._audioCtx = null;
+function unlockAudio() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!window._audioCtx) window._audioCtx = new Ctx();
+    if (window._audioCtx.state === 'suspended') window._audioCtx.resume();
+  } catch (e) {}
+}
+document.addEventListener('click', unlockAudio, { passive: true });
+document.addEventListener('touchstart', unlockAudio, { passive: true });
+
+function playAlarmTone() {
+  try {
+    unlockAudio();
+    if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 500]);
+    const ctx = window._audioCtx;
+    if (!ctx) return;
+    [0, 0.18, 0.36].forEach((delay) => {
+      [987, 1318].forEach((freq) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(0.38, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + 0.15);
+      });
+    });
+  } catch (e) {}
+}
+
+async function speakText(text, rate = 1.15) {
+  if (db.voiceEnabled === false) return;
+  const langTag = (I18N[db.lang] || I18N.en).tts;
+  try {
+    const TTS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech;
+    if (TTS) {
+      await TTS.speak({ text, lang: langTag, rate, pitch: 1.05, volume: 1.0 });
+      return;
+    }
+  } catch (e) {}
+  try {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = langTag;
+      u.rate = rate;
+      u.volume = 1.0;
+      window.speechSynthesis.speak(u);
+    }
+  } catch (e) {}
+}
+function stopVoiceNow() {
+  try {
+    const TTS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech;
+    if (TTS && TTS.stop) TTS.stop().catch(() => {});
+  } catch (e) {}
+  try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+}
+
+let _voiceTimeout = null;
+function triggerAlarmAndVoice(message, withVoice = true) {
+  if (db.voiceEnabled === false) return;
+  playAlarmTone();
+  clearTimeout(_voiceTimeout);
+  if (withVoice) {
+    _voiceTimeout = setTimeout(() => {
+      if (_alarmLoop || document.getElementById('alarmModal').classList.contains('open')) {
+        speakText(message);
+      }
+    }, 900);
+  }
+}
+
+async function openExactAlarmSettings() {
+  const ok = await ensureExactAlarmPermission();
+  if (ok) showToast('Exact Alarm permission is already granted!');
+  updateAlarmStatusDisplay();
+}
+async function resyncAllAlarms(notify = false) {
+  await setupNotificationChannel();
+  await rescheduleAllMeds();
+  await updateAlarmStatusDisplay();
+  if (notify) showToast('All background & advance alarms synced!');
+}
+function testAlarmAndVoice() {
+  const profMeds = db.meds.filter(m => m.profileId === db.activeProfileId);
+  const sampleName = profMeds.length ? profMeds[0].name : 'Metformin 500mg';
+  const sampleNote = profMeds.length && profMeds[0].note ? profMeds[0].note : 'After Meal';
+  const msg = `${sampleName}, ${sampleNote}. ${sampleName}, time to take your medicine!`;
+  playAlarmTone();
+  setTimeout(() => speakText(msg, 1.15), 650);
+  showToast(`Speaking: ${sampleName}`);
+}
+
+function toggleVoice(val) {
+  db.voiceEnabled = val;
+  saveDB();
+  showToast(val ? 'Alarm & Voice ON' : 'Alarm & Voice OFF');
+}
+
+function getNextExactDate(timeStr) {
+  const [hh, mm] = (timeStr || '08:00').split(':').map(Number);
+  const now = new Date();
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+  if (target.getTime() <= now.getTime()) target.setDate(target.getDate() + 1);
+  return target;
+}
+async function cancelMedNotifications(medId) {
+  const baseId = getNotifId(medId);
+  try {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (LN) {
+      const ids = [];
+      for (let i = 0; i < 12; i++) ids.push({ id: baseId + i });
+      await LN.cancel({ notifications: ids });
+    }
+  } catch (e) {}
+  try {
+    const VA = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.VoiceAlarm;
+    if (VA) {
+      for (let i = 0; i < 12; i++) await VA.cancelVoice({ id: baseId + i });
+    }
+  } catch (e) {}
+}
+
+async function scheduleMedNotification(med, skipExactPrompt = false) {
+  try {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (!LN) return;
+    const perm = await LN.requestPermissions();
+    if (perm && perm.display && perm.display !== 'granted') {
+      if (!skipExactPrompt) showToast('Please allow Notifications for alarms!');
+      return;
+    }
+    if (!skipExactPrompt && LN.checkExactNotificationSetting) {
+      const exact = await LN.checkExactNotificationSetting();
+      if (exact && exact.exact_alarm !== 'granted') {
+        showToast('Please enable Alarms & reminders permission');
+        await ensureExactAlarmPermission();
+      }
+    }
+    const baseId = getNotifId(med.id);
+    med.notifId = baseId;
+    await cancelMedNotifications(med.id);
+    if ((med.freq || 'daily') === 'sos') return;
+
+    const prof = db.profiles.find(p => p.id === med.profileId);
+    const who = prof ? prof.name : 'Family';
+    const [hh, mm] = (med.time || '08:00').split(':').map(Number);
+    const advMins = med.advanceMins !== undefined ? parseInt(med.advanceMins, 10) : 5;
+    const noteText = med.note ? `, ${med.note}` : '';
+
+    // Find next 3 due occurrences within 60 days using exact one-shot allowWhileIdle alarms
+    const notifications = [];
+    const nowMs = Date.now();
+    const cursor = new Date();
+    cursor.setHours(hh, mm, 0, 0);
+    if (cursor.getTime() <= nowMs) cursor.setDate(cursor.getDate() + 1);
+
+    let found = 0;
+    for (let dayOffset = 0; dayOffset < 60 && found < 3; dayOffset++) {
+      const d = new Date(cursor.getTime() + dayOffset * 86400000);
+      if (isMedDueOnDate(med, d)) {
+        const slotIdx = found * 3;
+        // 1) Exact Time Alarm
+        notifications.push({
+          id: baseId + slotIdx,
+          title: `CareVault Alarm (${who})`,
+          body: `Time for ${who}: ${med.name}${noteText}`,
+          channelId: 'carevault_alarm_v5',
+          sound: 'carevault_alarm.wav',
+          extra: { medId: med.id },
+          schedule: { at: new Date(d.getTime()), allowWhileIdle: true }
+        });
+        // 2) Overdue Alarm (+5 min) on dedicated channel & sound so Android rings loudly again
+        notifications.push({
+          id: baseId + slotIdx + 1,
+          title: `Overdue Alarm (${who})`,
+          body: `Still pending: ${med.name}${med.note ? ' (' + med.note + ')' : ''}`,
+          channelId: 'carevault_overdue_v5',
+          sound: 'carevault_overdue.wav',
+          extra: { medId: med.id },
+          schedule: { at: new Date(d.getTime() + 5 * 60 * 1000), allowWhileIdle: true }
+        });
+        // 3) Advance Reminder (e.g. 5 min before)
+        if (advMins > 0) {
+          const preAt = new Date(d.getTime() - advMins * 60 * 1000);
+          if (preAt.getTime() > nowMs + 5000) {
+            notifications.push({
+              id: baseId + slotIdx + 2,
+              title: `Upcoming Dose in ${advMins}m (${who})`,
+              body: `Get ready: ${med.name}${noteText} at ${med.time}`,
+              channelId: 'carevault_pre_v5',
+              extra: { medId: med.id, isAdvance: true },
+              schedule: { at: preAt, allowWhileIdle: true }
+            });
+          }
+        }
+        found++;
+      }
+    }
+    if (notifications.length) {
+      await LN.schedule({ notifications });
+    }
+    try {
+      const VA = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.VoiceAlarm;
+      if (VA && db.voiceEnabled !== false) {
+        const langTag = (I18N[db.lang] || I18N.en).tts;
+        const speechText = `${med.name}${med.note ? ', ' + med.note : ''}, ${who}`;
+        for (const n of notifications) {
+          if (n.extra && n.extra.isAdvance) continue;
+          const fireMs = n.schedule && n.schedule.at ? n.schedule.at.getTime() : 0;
+          if (fireMs > nowMs) {
+            await VA.scheduleVoice({
+              id: n.id,
+              triggerAtMillis: fireMs + 2400,
+              speechText,
+              lang: langTag
+            });
+          }
+        }
+      }
+    } catch (e) {}
+  } catch (e) {
+    console.error('scheduleMedNotification error', e);
+  }
+}
+
+async function rescheduleAllMeds() {
+  if (!db || !Array.isArray(db.meds)) return;
+  for (const med of db.meds) {
+    await scheduleMedNotification(med, true);
+  }
+}
+
+async function updateAlarmStatusDisplay() {
+  const el = document.getElementById('exactAlarmStatus');
+  if (!el) return;
+  try {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (!LN) {
+      el.textContent = 'Web Preview Mode (Native Android alarms active in APK).';
+      return;
+    }
+    const perm = LN.checkPermissions ? await LN.checkPermissions() : { display: 'unknown' };
+    const exact = LN.checkExactNotificationSetting ? await LN.checkExactNotificationSetting() : { exact_alarm: 'granted' };
+    const pend = LN.getPending ? await LN.getPending() : { notifications: [] };
+    const cnt = (pend && pend.notifications) ? pend.notifications.length : 0;
+    el.innerHTML = `Notifications: <b>${perm.display || 'unknown'}</b> • Exact Alarm: <b>${exact.exact_alarm || 'unknown'}</b> • Pending Background Alarms: <b>${cnt}</b>`;
+  } catch (e) {}
+}
+
+function logDose(medId, status) {
+  const k = todayKey();
+  if (!db.logs[k]) db.logs[k] = {};
+  const prev = db.logs[k][medId];
+  db.logs[k][medId] = status;
+  const med = db.meds.find(m => m.id === medId);
+  if (med) {
+    med.stock = parseInt(med.stock, 10) || 0;
+    if (status === 'taken' && prev !== 'taken' && med.stock > 0) {
+      med.stock -= 1;
+    } else if (status === 'skipped' && prev === 'taken') {
+      med.stock += 1;
+    }
+  }
+  if (_snoozeTimers[medId]) { clearTimeout(_snoozeTimers[medId]); delete _snoozeTimers[medId]; }
+  try {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (LN) LN.cancel({ notifications: [{ id: getNotifId(medId) + 1 }] }).catch(() => {});
+  } catch (e) {}
+  saveDB();
+  renderAll();
+  if (med && status === 'taken') {
+    showToast(prev === 'taken' ? `Already Taken (${med.stock} left)` : `Taken! ${med.stock} left`);
+  } else {
+    showToast('Marked Skipped');
+  }
+}
+
+let _refillMedId = null;
+function openRefillModal(medId) {
+  const m = db.meds.find(x => x.id === medId);
+  if (!m) return;
+  _refillMedId = medId;
+  document.getElementById('refillTitle').textContent = `Refill: ${m.name}`;
+  document.getElementById('refillCurrent').textContent = `Current Stock: ${m.stock} tablets`;
+  document.getElementById('refillCustomQty').value = '';
+  document.getElementById('refillModal').classList.add('open');
+}
+function closeRefillModal() { document.getElementById('refillModal').classList.remove('open'); }
+function addRefillQty(qty) {
+  const m = db.meds.find(x => x.id === _refillMedId);
+  if (!m || qty <= 0) return;
+  m.stock = (parseInt(m.stock, 10) || 0) + qty;
+  saveDB(); closeRefillModal(); renderAll();
+  showToast(`Stock updated: ${m.stock} left`);
+}
+function addRefillCustom() {
+  const q = parseInt(document.getElementById('refillCustomQty').value || '0', 10);
+  if (q <= 0) return showToast('Enter valid quantity');
+  addRefillQty(q);
+}
+async function deleteMed(medId) {
+  const med = db.meds.find(m => m.id === medId);
+  if (med) {
+    try {
+      await cancelMedNotifications(medId);
+    } catch (e) {}
+  }
+  db.meds = db.meds.filter(m => m.id !== medId);
+  saveDB();
+  renderAll();
+}
+
+function mealBadgeHtml(note) {
+  const map = {
+    'After Meal': '🍽️ After Meal',
+    'Before Meal': '⏳ Before Meal',
+    'Empty Stomach': '🌅 Empty Stomach',
+    'Bedtime': '🌙 Bedtime'
+  };
+  return `<span class="meal-pill">${map[note] || esc(note || '')}</span>`;
+}
+function expiryBadgeHtml(expiry) {
+  if (!expiry) return '';
+  const now = new Date();
+  const curYM = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  if (expiry < curYM) return `<span class="badge danger">Expired (${expiry})</span>`;
+  const [ey, em] = expiry.split('-').map(Number);
+  const diffMonths = (ey - now.getFullYear()) * 12 + (em - (now.getMonth() + 1));
+  if (diffMonths <= 2) return `<span class="badge warn">Exp Soon: ${expiry}</span>`;
+  return '';
+}
+function freqLabel(m) {
+  const f = m.freq || 'daily';
+  if (f === 'sos') return 'SOS';
+  if (f === 'alternate') return 'Every 2 Days';
+  if (f === 'interval') return `Every ${m.intervalDays || 4} Days`;
+  if (f === 'weekdays') {
+    const names = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    return (m.days || []).map(d => names[d]).join(',');
+  }
+  return 'Daily';
+}
+
+function sendFamilyWhatsApp(medName, timeStr) {
+  const prof = db.profiles.find(p => p.id === db.activeProfileId) || { name: 'Family' };
+  const rawPhone = (prof.phone || '').replace(/[^0-9+]/g, '');
+  const text = `CareVault Alert: ${prof.name}'s medicine "${medName}" (${timeStr}) is still pending. Please check in!`;
+  const waUrl = rawPhone
+    ? `https://wa.me/${rawPhone.replace(/^\+/, '')}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  window.open(waUrl, '_blank');
+}
+
+function alertFamilyForRinging() {
+  const med = db.meds.find(m => m.id === _ringingMedId);
+  if (med) sendFamilyWhatsApp(med.name, med.time);
+  else sendFamilyWhatsApp('Scheduled Medicine', 'Now');
+}
+
+function courseBadgeHtml(m) {
+  const cDays = parseInt(m.courseDays || '0', 10);
+  if (!cDays) return '';
+  const s = parseLocalDate(m.startDate, m.startTs);
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  const diff = Math.round((d.getTime() - s.getTime()) / 86400000);
+  if (diff >= cDays) return `<span class="badge ok">Course Completed (${cDays}d)</span>`;
+  if (diff >= 0) return `<span class="badge warn">Day ${diff + 1}/${cDays}</span>`;
+  return `<span class="badge warn">${cDays}d Course</span>`;
+}
+
+function showHeatmapDay(dateKey) {
+  const box = document.getElementById('heatmapDayDetail');
+  if (!box) return;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, m - 1, d, 0, 0, 0, 0);
+  const due = db.meds.filter(x => x.profileId === db.activeProfileId && (x.freq || 'daily') !== 'sos' && isMedDueOnDate(x, dt));
+  const log = db.logs[dateKey] || {};
+  if (!due.length) {
+    box.innerHTML = `<b>${dateKey}</b>: No medicines scheduled on this date.`;
+    box.style.display = 'block';
+    return;
+  }
+  const rows = due.map(x => {
+    const st = log[x.id];
+    const icon = st === 'taken' ? '✅ Taken' : st === 'skipped' ? '⏭️ Skipped' : '❌ Missed';
+    return `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>${esc(x.name)} (${x.time})</span><span>${icon}</span></div>`;
+  }).join('');
+  box.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:4px"><b>📅 ${dateKey}</b><span style="color:var(--accent);cursor:pointer" onclick="this.parentElement.parentElement.style.display='none'">Close</span></div>${rows}`;
+  box.style.display = 'block';
+}
+
+function shareDailyWhatsApp() {
+  const prof = db.profiles.find(p => p.id === db.activeProfileId) || { name: 'Family' };
+  const now = new Date();
+  const k = todayKey();
+  const dayLog = db.logs[k] || {};
+  const due = db.meds.filter(m => m.profileId === db.activeProfileId && isMedDueOnDate(m, now));
+  const taken = due.filter(m => dayLog[m.id] === 'taken').length;
+  const wk = `${k}_${db.activeProfileId}`;
+  const water = (db.water && db.water[wk]) || 0;
+  const latestV = (db.vitals || []).find(v => v.profileId === db.activeProfileId);
+  const vStr = latestV
+    ? (latestV.type === 'bp' ? `BP ${latestV.v1}/${latestV.v2}` : latestV.type === 'sugar' ? `Sugar ${latestV.v1} mg/dL` : `Weight ${latestV.v1} kg`)
+    : 'No vitals logged';
+  const medLines = due.map(m => `• ${m.name} (${m.time}): ${dayLog[m.id] === 'taken' ? 'Taken' : dayLog[m.id] === 'skipped' ? 'Skipped' : 'Pending'}`).join('\n');
+  const msg = `CareVault Daily Update — ${prof.name} (${k})\nDoses: ${taken}/${due.length} taken\nWater: ${water}/8 glasses\nLatest Vital: ${vStr}${medLines ? '\n\n' + medLines : ''}`;
+  const rawPhone = (prof.phone || '').replace(/[^0-9+]/g, '');
+  const url = rawPhone
+    ? `https://wa.me/${rawPhone.replace(/^\+/, '')}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
+
+function handleRxUpload(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const title = (document.getElementById('rxTitle').value || '').trim() || 'Prescription / Report';
+  const date = document.getElementById('rxDate').value || todayKey();
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 720;
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      if (!Array.isArray(db.rxPhotos)) db.rxPhotos = [];
+      db.rxPhotos.unshift({ id: 'rx_' + Date.now(), profileId: db.activeProfileId, title, date, photo: dataUrl });
+      saveDB();
+      document.getElementById('rxTitle').value = '';
+      e.target.value = '';
+      renderRxPhotos();
+      showToast('Prescription photo saved offline');
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+function deleteRxPhoto(id) {
+  db.rxPhotos = (db.rxPhotos || []).filter(r => r.id !== id);
+  saveDB();
+  renderRxPhotos();
+}
+function renderRxPhotos() {
+  const list = document.getElementById('rxList');
+  if (!list) return;
+  const items = (db.rxPhotos || []).filter(r => r.profileId === db.activeProfileId);
+  if (!items.length) {
+    list.innerHTML = `<p style="color:var(--muted);font-size:12px;margin:0">No prescription or report photos saved yet.</p>`;
+    return;
+  }
+  list.innerHTML = items.slice(0, 12).map(r => `
+    <div class="med-item">
+      <div class="med-top">
+        <img class="med-thumb" src="${r.photo}" alt="rx" onclick="openPhotoModal('${esc(r.title).replace(/'/g, '')}', this.src)" />
+        <div class="med-info">
+          <h4>${esc(r.title)}</h4>
+          <p>${esc(r.date)} • Tap photo to zoom</p>
+        </div>
+      </div>
+      <div class="med-actions">
+        <button class="btn sec sm" onclick="openPhotoModal('${esc(r.title).replace(/'/g, '')}', '${r.photo}')">View</button>
+        <button class="btn danger sm" onclick="deleteRxPhoto('${r.id}')">Del</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderHeatmap() {
+  const grid = document.getElementById('adherenceHeatmap');
+  const streakEl = document.getElementById('streakBadge');
+  if (!grid || !streakEl) return;
+  const profMeds = db.meds.filter(m => m.profileId === db.activeProfileId && (m.freq || 'daily') !== 'sos');
+  let cells = '';
+  let streak = 0;
+  let streakBroken = false;
+  const today = new Date();
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const due = profMeds.filter(m => isMedDueOnDate(m, d));
+    const log = db.logs[key] || {};
+    const taken = due.filter(m => log[m.id] === 'taken').length;
+    let cls = '';
+    if (due.length > 0) {
+      if (taken >= due.length) cls = 'ok';
+      else if (taken > 0) cls = 'part';
+      else if (i > 0) cls = 'miss';
+    }
+    cells += `<div class="hm-cell ${cls}" title="${key}: ${taken}/${due.length}" onclick="showHeatmapDay('${key}')"></div>`;
+  }
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const due = profMeds.filter(m => isMedDueOnDate(m, d));
+    if (!due.length) continue;
+    const log = db.logs[key] || {};
+    const taken = due.filter(m => log[m.id] === 'taken').length;
+    if (taken >= due.length) {
+      if (!streakBroken) streak++;
+    } else if (i > 0) {
+      streakBroken = true;
+    }
+  }
+  grid.innerHTML = cells;
+  streakEl.textContent = `🔥 ${streak}d Streak`;
+}
+
+async function takeAllSlot(slotName) {
+  const now = new Date();
+  const k = todayKey();
+  if (!db.logs[k]) db.logs[k] = {};
+  const dueInSlot = db.meds.filter(m =>
+    m.profileId === db.activeProfileId &&
+    m.slot === slotName &&
+    isMedDueOnDate(m, now) &&
+    db.logs[k][m.id] !== 'taken'
+  );
+  if (!dueInSlot.length) return;
+  for (const m of dueInSlot) {
+    db.logs[k][m.id] = 'taken';
+    m.stock = parseInt(m.stock, 10) || 0;
+    if (m.stock > 0) m.stock -= 1;
+    if (_snoozeTimers[m.id]) { clearTimeout(_snoozeTimers[m.id]); delete _snoozeTimers[m.id]; }
+    try {
+      const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+      if (LN) LN.cancel({ notifications: [{ id: getNotifId(m.id) + 1 }] }).catch(() => {});
+    } catch (e) {}
+  }
+  saveDB();
+  renderAll();
+  showToast(`Marked ${dueInSlot.length} ${slotName} dose(s) as Taken!`);
+}
+
+async function scheduleAppointmentReminder(appt) {
+  try {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (!LN || !appt.date) return;
+    await LN.requestPermissions();
+    const [y, m, d] = appt.date.split('-').map(Number);
+    const [hh, mm] = (appt.time || '10:00').split(':').map(Number);
+    const visitAt = new Date(y, m - 1, d, hh, mm, 0, 0);
+    const dayBefore = new Date(y, m - 1, d - 1, 9, 0, 0, 0);
+    const twoHrsBefore = new Date(visitAt.getTime() - 2 * 60 * 60 * 1000);
+    const baseId = getNotifId(appt.id);
+    const prof = db.profiles.find(p => p.id === appt.profileId);
+    const who = prof ? prof.name : 'Family';
+    const notifs = [];
+    if (dayBefore.getTime() > Date.now() + 5000) {
+      notifs.push({
+        id: baseId,
+        title: `Doctor Visit Tomorrow (${who})`,
+        body: `${appt.doctorName}${appt.spec ? ' (' + appt.spec + ')' : ''} at ${appt.time || '10:00'}`,
+        channelId: 'carevault_pre_v5',
+        schedule: { at: dayBefore, allowWhileIdle: true }
+      });
+    }
+    if (twoHrsBefore.getTime() > Date.now() + 5000) {
+      notifs.push({
+        id: baseId + 1,
+        title: `Doctor Visit in 2 Hours (${who})`,
+        body: `${appt.doctorName} at ${appt.time || '10:00'}${appt.notes ? ' • ' + appt.notes : ''}`,
+        channelId: 'carevault_pre_v5',
+        schedule: { at: twoHrsBefore, allowWhileIdle: true }
+      });
+    }
+    if (notifs.length) await LN.schedule({ notifications: notifs });
+  } catch (e) {}
+}
+
+async function saveAppointment() {
+  const doctorName = document.getElementById('apptDoc').value.trim();
+  const spec = document.getElementById('apptSpec').value.trim();
+  const date = document.getElementById('apptDate').value;
+  const time = document.getElementById('apptTime').value || '10:00';
+  const notes = document.getElementById('apptNotes').value.trim();
+  if (!doctorName || !date) return showToast('Enter doctor name and visit date');
+  const appt = { id: 'a_' + Date.now(), profileId: db.activeProfileId, doctorName, spec, date, time, notes };
+  db.appointments.push(appt);
+  saveDB();
+  document.getElementById('apptDoc').value = '';
+  document.getElementById('apptSpec').value = '';
+  document.getElementById('apptNotes').value = '';
+  await scheduleAppointmentReminder(appt);
+  renderAppointments();
+  renderWater();
+  renderPinStatus();
+  renderToday();
+  updateAlarmStatusDisplay();
+  showToast('Appointment & reminder saved');
+}
+
+async function deleteAppointment(id) {
+  try {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    const baseId = getNotifId(id);
+    if (LN) await LN.cancel({ notifications: [{ id: baseId }, { id: baseId + 1 }] });
+  } catch (e) {}
+  db.appointments = (db.appointments || []).filter(a => a.id !== id);
+  saveDB();
+  renderAppointments();
+  renderToday();
+}
+
+function renderAppointments() {
+  const list = document.getElementById('apptList');
+  if (!list) return;
+  const items = (db.appointments || [])
+    .filter(a => a.profileId === db.activeProfileId)
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  if (!items.length) {
+    list.innerHTML = `<p style="color:var(--muted);font-size:12px;margin:0">No doctor appointments scheduled.</p>`;
+    return;
+  }
+  const todayStr = todayKey();
+  list.innerHTML = items.map(a => {
+    const isPast = a.date < todayStr;
+    return `<div class="med-item">
+      <div class="med-top">
+        <div class="med-info">
+          <h4>🩺 ${esc(a.doctorName)}${a.spec ? ' — ' + esc(a.spec) : ''}</h4>
+          <p>${esc(a.date)} at ${esc(a.time || '10:00')}${a.notes ? ' • ' + esc(a.notes) : ''}</p>
+          ${isPast ? '<span class="badge warn">Completed / Past</span>' : '<span class="badge ok">Upcoming</span>'}
+        </div>
+      </div>
+      <div class="med-actions">
+        <button class="btn danger sm" onclick="deleteAppointment('${a.id}')">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderToday() {
+  const now = new Date();
+  const allProfMeds = db.meds.filter(m => m.profileId === db.activeProfileId).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const dueMeds = allProfMeds.filter(m => isMedDueOnDate(m, now));
+  const sosMeds = allProfMeds.filter(m => (m.freq || 'daily') === 'sos');
+  const displayMeds = [...dueMeds, ...sosMeds];
+  const k = todayKey();
+  const dayLog = db.logs[k] || {};
+  const takenCount = dueMeds.filter(m => dayLog[m.id] === 'taken').length;
+  const pct = dueMeds.length ? Math.round((takenCount / dueMeds.length) * 100) : 0;
+
+  const ring = document.getElementById('adherenceRing');
+  ring.style.setProperty('--pct', pct);
+  ring.setAttribute('data-label', pct + '%');
+  document.getElementById('todaySummary').textContent = tr('dosesSummary').replace('{taken}', takenCount).replace('{total}', dueMeds.length);
+
+  // Next Doctor Appointment banner (within 7 days)
+  const apptBanner = document.getElementById('apptBanner');
+  if (apptBanner) {
+    const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const upcoming = (db.appointments || [])
+      .filter(a => a.profileId === db.activeProfileId && a.date >= k)
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''))[0];
+    if (upcoming) {
+      const [ay, am, ad] = upcoming.date.split('-').map(Number);
+      const diffD = Math.round((new Date(ay, am - 1, ad).getTime() - todayMid) / 86400000);
+      if (diffD >= 0 && diffD <= 7) {
+        const whenTxt = diffD === 0 ? 'Today!' : diffD === 1 ? 'Tomorrow' : `in ${diffD} days`;
+        apptBanner.innerHTML = `<div class="appt-banner">
+          <div style="font-size:12px"><b>🩺 ${esc(upcoming.doctorName)}</b> (${whenTxt})<br><span style="color:var(--muted)">${esc(upcoming.date)} at ${esc(upcoming.time || '10:00')}</span></div>
+          <button class="btn sm" onclick="switchTab('vault');generateDoctorReport()">PDF</button>
+        </div>`;
+      } else {
+        apptBanner.innerHTML = '';
+      }
+    } else {
+      apptBanner.innerHTML = '';
+    }
+  }
+
+  // Slot-wise 1-Tap Take All buttons for pending Morning / Afternoon / Night doses
+  const slotBar = document.getElementById('slotTakeAllBar');
+  if (slotBar) {
+    const slotIcons = { Morning: '☀️', Afternoon: '🌤️', Night: '🌙' };
+    const btns = ['Morning', 'Afternoon', 'Night'].map(s => {
+      const pending = dueMeds.filter(m => m.slot === s && dayLog[m.id] !== 'taken');
+      if (pending.length < 2) return '';
+      return `<button class="btn sec sm" onclick="takeAllSlot('${s}')">${slotIcons[s]} Take All ${s} (${pending.length})</button>`;
+    }).filter(Boolean).join('');
+    if (btns) {
+      slotBar.innerHTML = btns;
+      slotBar.style.display = 'flex';
+    } else {
+      slotBar.innerHTML = '';
+      slotBar.style.display = 'none';
+    }
+  }
+
+  // Overdue family alert banner (>20 mins past due)
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const overdueMed = dueMeds.find(m => {
+    if (dayLog[m.id] === 'taken' || dayLog[m.id] === 'skipped') return false;
+    const [mh, mm] = (m.time || '08:00').split(':').map(Number);
+    return (nowMins - (mh * 60 + mm)) >= 20;
+  });
+  const banner = document.getElementById('overdueFamilyBanner');
+  if (banner) {
+    if (overdueMed) {
+      banner.innerHTML = `<div class="overdue-banner">
+        <div style="font-size:12px"><b>Overdue:</b> ${esc(overdueMed.name)} (${overdueMed.time})</div>
+        <button class="btn danger sm" onclick="sendFamilyWhatsApp('${esc(overdueMed.name).replace(/'/g, '')}','${overdueMed.time}')">📲 Alert Family</button>
+      </div>`;
+    } else {
+      banner.innerHTML = '';
+    }
+  }
+
+  const list = document.getElementById('todayList');
+  if (!displayMeds.length) {
+    list.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);font-size:13px">${tr('lblNoMeds')}</p></div>`;
+    renderHeatmap();
+    return;
+  }
+  list.innerHTML = displayMeds.map(m => {
+    const st = dayLog[m.id];
+    const lowStock = hasProAccess() && m.stock <= 5;
+    const isSos = (m.freq || 'daily') === 'sos';
+    const thumb = m.photo ? `<img class="med-thumb" src="${m.photo}" alt="pill" onclick="openPhotoModal('${esc(m.name).replace(/'/g, '')}', this.src)" />` : '';
+    return `<div class="med-item">
+      <div class="med-top">
+        ${thumb}
+        <div class="med-info">
+          <h4>${esc(m.name)}</h4>
+          <p>${isSos ? 'SOS (As Needed)' : `${m.slot} • ${m.time}`} • ${tr('lblStock')}: <b>${m.stock}</b></p>
+          <div style="margin-top:4px">
+            ${mealBadgeHtml(m.note)}
+            ${m.gapNote ? `<span class="badge warn">${esc(m.gapNote)}</span>` : ''}
+            ${st === 'taken' ? `<span class="badge ok">${tr('lblTaken')}</span>` : st === 'skipped' ? `<span class="badge warn">${tr('lblSkipped')}</span>` : ''}
+            ${lowStock ? `<span class="badge danger">${tr('lblRefillSoon').replace('{n}', m.stock)}</span>` : ''}
+            ${expiryBadgeHtml(m.expiry)}
+          </div>
+        </div>
+      </div>
+      <div class="med-actions">
+        <button class="btn sm" style="${st === 'taken' ? 'opacity:0.78;' : ''}" onclick="logDose('${m.id}','taken')">${st === 'taken' ? '✓ ' + tr('lblTaken') : tr('btnTake')}</button>
+        ${isSos ? '' : `<button class="btn sec sm" onclick="logDose('${m.id}','skipped')">${tr('btnSkip')}</button>`}
+      </div>
+    </div>`;
+  }).join('');
+  renderHeatmap();
+}
+
+function renderMeds() {
+  const profMeds = db.meds.filter(m => m.profileId === db.activeProfileId).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  document.getElementById('medLimitText').textContent = hasProAccess() ? 'Unlimited (Pro)' : `${profMeds.length}/${FREE_MAX_MEDS} Free`;
+  const list = document.getElementById('medsList');
+  if (!profMeds.length) {
+    list.innerHTML = `<p style="color:var(--muted);font-size:13px;margin:0">Tap a preset above or + Custom to add a medicine.</p>`;
+    return;
+  }
+  list.innerHTML = profMeds.map(m => {
+    const thumb = m.photo ? `<img class="med-thumb" src="${m.photo}" alt="pill" onclick="openPhotoModal('${esc(m.name).replace(/'/g, '')}', this.src)" />` : '';
+    return `<div class="med-item">
+      <div class="med-top">
+        ${thumb}
+        <div class="med-info">
+          <h4>${esc(m.name)}</h4>
+          <p>${m.slot} (${m.time}) • ${freqLabel(m)} • ${tr('lblStock')}: <b>${m.stock}</b></p>
+          <div style="margin-top:4px">${mealBadgeHtml(m.note)} ${courseBadgeHtml(m)} ${expiryBadgeHtml(m.expiry)}</div>
+        </div>
+      </div>
+      <div class="med-actions">
+        <button class="btn sec sm" onclick="editMed('${m.id}')">✏️ Edit</button>
+        <button class="btn sm" onclick="openRefillModal('${m.id}')">${tr('btnRefill')}</button>
+        <button class="btn danger sm" onclick="deleteMed('${m.id}')">${tr('btnRemove')}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleVitalInputs() {
+  const t = document.getElementById('vitalType').value;
+  document.getElementById('bpInputs').style.display = t === 'bp' ? 'grid' : 'none';
+  document.getElementById('singleVitalWrap').style.display = t === 'bp' ? 'none' : 'block';
+  document.getElementById('vitalContextWrap').style.display = t === 'sugar' ? 'block' : 'none';
+  document.getElementById('singleVitalLabel').textContent = t === 'sugar' ? 'Sugar (mg/dL)' : 'Weight (kg)';
+}
+
+function saveVital() {
+  const type = document.getElementById('vitalType').value;
+  let v1 = 0, v2 = 0, context = '';
+  if (type === 'bp') {
+    v1 = parseInt(document.getElementById('bpSys').value, 10);
+    v2 = parseInt(document.getElementById('bpDia').value, 10);
+    if (!v1 || !v2) return showToast('Enter BP values');
+  } else {
+    v1 = parseFloat(document.getElementById('singleVitalVal').value);
+    if (!v1) return showToast('Enter reading value');
+    if (type === 'sugar') context = document.getElementById('vitalContext').value;
+  }
+  db.vitals.unshift({ id: 'v_' + Date.now(), profileId: db.activeProfileId, type, v1, v2, context, ts: Date.now() });
+  saveDB();
+  document.getElementById('bpSys').value = '';
+  document.getElementById('bpDia').value = '';
+  document.getElementById('singleVitalVal').value = '';
+  renderVitals();
+  showToast('Vital reading saved');
+}
+
+function renderVitalsChart(items) {
+  const chartEl = document.getElementById('vitalsChart');
+  const pts = items.slice(0, 10).reverse();
+  if (pts.length < 2) {
+    chartEl.innerHTML = `<div style="font-size:11px;color:var(--muted);padding:6px 0">Add 2+ readings to view trend chart</div>`;
+    return;
+  }
+  const vals = pts.map(p => p.v1);
+  const min = Math.min(...vals) - 10;
+  const max = Math.max(...vals) + 10;
+  const W = 320, H = 90, pad = 12;
+  const coords = pts.map((p, i) => {
+    const x = pad + (i / (pts.length - 1)) * (W - 2 * pad);
+    const y = H - pad - ((p.v1 - min) / (max - min || 1)) * (H - 2 * pad);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const circles = pts.map((p, i) => {
+    const [x, y] = coords[i].split(',');
+    return `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--accent)" /><text x="${x}" y="${Math.max(10, y - 6)}" text-anchor="middle" font-size="9" fill="var(--muted)">${p.v1}</text>`;
+  }).join('');
+  chartEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:96px;background:var(--surface-2);border-radius:12px;border:1px solid var(--border)">
+    <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${coords.join(' ')}" />
+    ${circles}
+  </svg>`;
+}
+
+function renderVitals() {
+  const cutoff = hasProAccess() ? 90 : 7;
+  const minTs = Date.now() - cutoff * 86400000;
+  const items = db.vitals.filter(v => v.profileId === db.activeProfileId && v.ts >= minTs);
+  const list = document.getElementById('vitalsList');
+  if (!items.length) {
+    document.getElementById('vitalsChart').innerHTML = '';
+    list.innerHTML = `<p style="color:var(--muted);font-size:13px;margin:0">No readings logged yet.</p>`;
+    return;
+  }
+  renderVitalsChart(items);
+  list.innerHTML = items.slice(0, 15).map(v => {
+    const dt = new Date(v.ts).toLocaleDateString();
+    const label = v.type === 'bp' ? `BP: ${v.v1}/${v.v2} mmHg` : v.type === 'sugar' ? `Sugar (${v.context}): ${v.v1} mg/dL` : `Weight: ${v.v1} kg`;
+    let badge = '<span class="badge ok">Normal</span>';
+    if (v.type === 'bp' && (v.v1 >= 140 || v.v2 >= 90)) badge = '<span class="badge danger">High</span>';
+    else if (v.type === 'bp' && (v.v1 >= 125 || v.v2 >= 82)) badge = '<span class="badge warn">Elevated</span>';
+    if (v.type === 'sugar' && v.v1 >= 180) badge = '<span class="badge danger">High</span>';
+    return `<div class="med-item"><div class="med-info"><h4>${label}</h4><p>${dt}</p>${badge}</div></div>`;
+  }).join('');
+}
+
+function buildSimplePdfBlob(lines) {
+  const escPdf = s => String(s).replace(/[()\\]/g, '\\$&').replace(/[^\x20-\x7E]/g, ' ');
+  let stream = 'BT\n/F1 14 Tf\n50 780 Td\n(' + escPdf(lines[0] || 'CareVault Report') + ') Tj\n/F1 10 Tf\n0 -22 Td\n';
+  for (let i = 1; i < lines.length; i++) {
+    stream += '(' + escPdf(lines[i]) + ') Tj\n0 -16 Td\n';
+  }
+  stream += 'ET';
+  const objs = [
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n',
+    '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n',
+    `4 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream\nendobj\n`,
+    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n'
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  objs.forEach(o => { offsets.push(pdf.length); pdf += o; });
+  const xrefPos = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objs.length; i++) {
+    pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  }
+  pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+  return new Blob([pdf], { type: 'application/pdf' });
+}
+
+function onLabTypeChange() {
+  const val = document.getElementById('labTestType').value;
+  document.getElementById('labCustomWrap').style.display = val === 'Custom' ? 'block' : 'none';
+}
+function saveLabResult() {
+  const type = document.getElementById('labTestType').value;
+  const testName = type === 'Custom' ? document.getElementById('labCustomName').value.trim() : type;
+  const value = document.getElementById('labValue').value.trim();
+  const date = document.getElementById('labDate').value || todayKey();
+  const note = document.getElementById('labNote').value.trim();
+  if (!testName || !value) return showToast('Enter test name and value');
+  db.labs.unshift({ id: 'l_' + Date.now(), profileId: db.activeProfileId, testName, value, date, note });
+  saveDB();
+  document.getElementById('labValue').value = '';
+  document.getElementById('labNote').value = '';
+  document.getElementById('labCustomName').value = '';
+  renderLabs();
+  renderRxPhotos();
+  renderAppointments();
+  showToast('Lab result saved');
+}
+function deleteLabResult(id) {
+  db.labs = db.labs.filter(l => l.id !== id);
+  saveDB();
+  renderLabs();
+}
+function renderLabs() {
+  const list = document.getElementById('labList');
+  if (!list) return;
+  const items = (db.labs || []).filter(l => l.profileId === db.activeProfileId);
+  if (!items.length) {
+    list.innerHTML = `<p style="color:var(--muted);font-size:12px;margin:0">No lab reports logged yet.</p>`;
+    return;
+  }
+  list.innerHTML = items.slice(0, 15).map(l => `
+    <div class="med-item">
+      <div class="med-info">
+        <h4>${esc(l.testName)}: ${esc(l.value)}</h4>
+        <p>${esc(l.date)}${l.note ? ' • ' + esc(l.note) : ''}</p>
+      </div>
+      <button class="btn danger sm" onclick="deleteLabResult('${l.id}')">Del</button>
+    </div>`).join('');
+}
+
+function downloadDoctorPdf() {
+  const prof = db.profiles.find(p => p.id === db.activeProfileId) || { name: 'Self' };
+  const meds = db.meds.filter(m => m.profileId === db.activeProfileId);
+  const vitals = db.vitals.filter(v => v.profileId === db.activeProfileId).slice(0, 12);
+  const lines = [
+    `CareVault Doctor Visit Summary - ${prof.name}`,
+    `Generated: ${new Date().toLocaleDateString()} | Blood: ${prof.blood || '-'} | Allergies: ${prof.allergies || 'None'}`,
+    '----------------------------------------------------------------',
+    `ACTIVE MEDICINES (${meds.length}):`
+  ];
+  if (meds.length) {
+    meds.forEach((m, i) => lines.push(`${i + 1}. ${m.name} | ${m.slot} ${m.time} | ${m.note} | Stock: ${m.stock}`));
+  } else {
+    lines.push('No active medicines logged.');
+  }
+  lines.push('----------------------------------------------------------------');
+  lines.push(`RECENT VITALS (${vitals.length}):`);
+  if (vitals.length) {
+    vitals.forEach(v => {
+      const d = new Date(v.ts).toLocaleDateString();
+      const val = v.type === 'bp' ? `BP ${v.v1}/${v.v2} mmHg` : v.type === 'sugar' ? `Sugar (${v.context}) ${v.v1} mg/dL` : `Weight ${v.v1} kg`;
+      lines.push(`- ${d}: ${val}`);
+    });
+  } else {
+    lines.push('No vitals logged.');
+  }
+  const labs = (db.labs || []).filter(l => l.profileId === db.activeProfileId).slice(0, 8);
+  if (labs.length) {
+    lines.push('----------------------------------------------------------------');
+    lines.push(`LAB RESULTS (${labs.length}):`);
+    labs.forEach(l => lines.push(`- ${l.date}: ${l.testName} = ${l.value}${l.note ? ' (' + l.note + ')' : ''}`));
+  }
+  const nextAppt = (db.appointments || []).filter(a => a.profileId === db.activeProfileId && a.date >= todayKey()).sort((a,b) => a.date.localeCompare(b.date))[0];
+  if (nextAppt) {
+    lines.push('----------------------------------------------------------------');
+    lines.push(`NEXT APPOINTMENT: ${nextAppt.doctorName} (${nextAppt.spec || '-'}) on ${nextAppt.date} ${nextAppt.time || ''}`);
+  }
+  const blob = buildSimplePdfBlob(lines);
+  const fileName = `CareVault-Report-${(prof.name || 'Family').replace(/\s+/g, '_')}.pdf`;
+  window._lastReportText = lines.join('\n');
+  try {
+    const file = new File([blob], fileName, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: 'CareVault Doctor Report' }).catch(() => {});
+    }
+  } catch (e) {}
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.target = '_blank';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } catch (e) {}
+  const reader = new FileReader();
+  reader.onload = () => {
+    const linkEl = document.getElementById('directPdfLink');
+    if (linkEl) linkEl.href = reader.result;
+  };
+  reader.readAsDataURL(blob);
+  showToast('Report ready! Tap Save/Share or Copy');
+}
+function copyDoctorSummary() {
+  if (!window._lastReportText) return;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(window._lastReportText).then(() => showToast('Summary Copied!')).catch(() => showToast('Copy ready in APK/Browser'));
+  }
+}
+
+function generateDoctorReport() {
+  if (!hasProAccess()) {
+    showToast('Doctor PDF Report requires Pro');
+    switchTab('settings');
+    return;
+  }
+  const prof = db.profiles.find(p => p.id === db.activeProfileId) || { name: 'Self' };
+  const meds = db.meds.filter(m => m.profileId === db.activeProfileId);
+  const vitals = db.vitals.filter(v => v.profileId === db.activeProfileId).slice(0, 10);
+  document.getElementById('reportPreview').innerHTML = `
+    <div style="background:var(--surface-2);padding:12px;border-radius:12px;font-size:12px;border:1px solid var(--border)">
+      <h4 style="margin:0 0 6px;color:var(--accent)">CareVault Visit Summary — ${esc(prof.name)}</h4>
+      <p style="margin:0 0 6px">Blood: ${esc(prof.blood || '-')} | Allergies: ${esc(prof.allergies || 'None')}</p>
+      <b>Active Medicines (${meds.length}):</b>
+      <ul style="margin:4px 0 8px;padding-left:18px">${meds.map(m => `<li>${esc(m.name)} (${m.slot} ${m.time}, ${m.note})</li>`).join('') || '<li>None</li>'}</ul>
+      <b>Recent Vitals:</b>
+      <ul style="margin:4px 0 8px;padding-left:18px">${vitals.map(v => `<li>${new Date(v.ts).toLocaleDateString()} — ${v.type.toUpperCase()}: ${v.v1}${v.v2 ? '/' + v.v2 : ''}</li>`).join('') || '<li>None</li>'}</ul>
+      <b>Lab Results:</b>
+      <ul style="margin:4px 0 8px;padding-left:18px">${(db.labs || []).filter(l => l.profileId === db.activeProfileId).slice(0, 6).map(l => `<li>${esc(l.date)} — ${esc(l.testName)}: ${esc(l.value)}</li>`).join('') || '<li>None</li>'}</ul>
+      <div class="row-2 no-print">
+        <a id="directPdfLink" class="btn sm" style="text-align:center;text-decoration:none" download="CareVault-Report.pdf" href="#">Save / Share PDF</a>
+        <button class="btn sec sm" onclick="copyDoctorSummary()">Copy Summary</button>
+      </div>
+    </div>`;
+  downloadDoctorPdf();
+}
+
+function loadEmergencyCard() {
+  const p = db.profiles.find(x => x.id === db.activeProfileId) || {};
+  document.getElementById('emBlood').value = p.blood || '';
+  document.getElementById('emPhone').value = p.phone || '';
+  document.getElementById('emAllergies').value = p.allergies || '';
+}
+
+function saveEmergencyCard() {
+  const p = db.profiles.find(x => x.id === db.activeProfileId);
+  if (!p) return;
+  p.blood = document.getElementById('emBlood').value.trim();
+  p.phone = document.getElementById('emPhone').value.trim();
+  p.allergies = document.getElementById('emAllergies').value.trim();
+  saveDB();
+  showToast('Emergency card saved');
+}
+
+function exportBackup() {
+  if (!hasProAccess()) { showToast('JSON Backup requires Pro'); switchTab('settings'); return; }
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `carevault-backup-${todayKey()}.json`;
+  a.click();
+}
+
+function importBackup(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = JSON.parse(r.result);
+      if (parsed && parsed.profiles) {
+        db = parsed; saveDB(); renderAll(); showToast('Backup restored');
+      }
+    } catch (err) { showToast('Invalid backup file'); }
+  };
+  r.readAsText(file);
+}
+
+function renderPlanStatus() {
+  const badge = document.getElementById('planBadge');
+  const desc = document.getElementById('proStatusDesc');
+  if (db.isPro) {
+    badge.textContent = 'PRO ACTIVE';
+    badge.className = 'trial-pill pro';
+    desc.textContent = 'CareVault Pro is active. Unlimited family profiles, refill alerts, and PDF reports unlocked.';
+    document.getElementById('proButtons').style.display = 'none';
+  } else {
+    const rem = Math.max(0, TRIAL_DAYS - daysUsed());
+    if (rem > 0) {
+      badge.textContent = `${rem}d Trial`;
+      badge.className = 'trial-pill';
+      desc.textContent = `${rem} days left in your full Pro trial. Upgrade anytime to keep unlimited family profiles and PDF reports.`;
+    } else {
+      badge.textContent = 'FREE TIER';
+      badge.className = 'trial-pill free';
+      desc.textContent = 'Your 14-day trial ended. Free tier supports 1 profile and 3 medicines. Unlock Pro for unlimited access.';
+    }
+  }
+}
+
+function initBilling() {
+  if (!window.CdvPurchase || !window.CdvPurchase.store) return;
+  const store = window.CdvPurchase.store;
+  const { ProductType, Platform } = window.CdvPurchase;
+  store.register([
+    { id: 'carevault_pro_monthly', type: ProductType.PAID_SUBSCRIPTION, platform: Platform.GOOGLE_PLAY },
+    { id: 'carevault_pro_yearly', type: ProductType.PAID_SUBSCRIPTION, platform: Platform.GOOGLE_PLAY },
+    { id: 'carevault_pro_lifetime', type: ProductType.NON_CONSUMABLE, platform: Platform.GOOGLE_PLAY }
+  ]);
+  store.when().approved(tx => tx.verify()).verified(tx => {
+    db.isPro = true; saveDB(); tx.finish(); renderAll(); showToast('CareVault Pro Unlocked!');
+  });
+  store.initialize([Platform.GOOGLE_PLAY]);
+}
+
+function buyPlan(productId) {
+  if (window.CdvPurchase && window.CdvPurchase.store) {
+    const offer = window.CdvPurchase.store.get(productId)?.getOffer();
+    if (offer) { offer.order(); return; }
+  }
+  showToast('Google Play Billing connects on Play Store build');
+}
+
+function restorePurchases() {
+  if (window.CdvPurchase && window.CdvPurchase.store) {
+    window.CdvPurchase.store.restorePurchases();
+    showToast('Checking Play Store purchases...');
+  } else {
+    showToast('Available on Android Play Store build');
+  }
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderAll() {
+  applyTheme();
+  applyLanguage();
+  renderProfiles();
+  renderPlanStatus();
+  renderToday();
+  renderMeds();
+  renderVitals();
+  renderLabs();
+  loadEmergencyCard();
+  const ld = document.getElementById('labDate');
+  if (ld && !ld.value) ld.value = todayKey();
+  const rd = document.getElementById('rxDate');
+  if (rd && !rd.value) rd.value = todayKey();
+  const vt = document.getElementById('voiceToggle');
+  if (vt) vt.checked = (db.voiceEnabled !== false);
+  
+}
+
+document.addEventListener('deviceready', () => { initBilling(); setupNotificationChannel(); }, false);
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => { setupNotificationChannel(); });
+} else {
+  setupNotificationChannel();
+}
+let _firedAlarms = {};
+let _ringingMedId = null;
+let _alarmLoop = null;
+let _alarmCount = 0;
+
+function showAlarmModal(med, who, msg) {
+  _ringingMedId = med ? med.id : null;
+  document.getElementById('alarmModalTitle').textContent = `CareVault Alarm (${who})`;
+  document.getElementById('alarmModalBody').textContent = msg;
+  const am = document.getElementById('alarmModal'); am.classList.add('open'); am.style.display = 'flex';
+}
+let _snoozeTimers = {};
+function stopAlarmOnly() {
+  clearInterval(_alarmLoop);
+  clearTimeout(_voiceTimeout);
+  _alarmLoop = null;
+  _voiceTimeout = null;
+  stopVoiceNow();
+  const am = document.getElementById('alarmModal');
+  if (am) { am.classList.remove('open'); am.style.display = 'none'; }
+  try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+}
+function snoozeAlarm5m() {
+  const id = _ringingMedId;
+  stopAlarmOnly();
+  if (!id) return;
+  const med = db.meds.find(m => m.id === id);
+  if (!med) return;
+  showToast('Snoozed! Will remind again in 5 min');
+  clearTimeout(_snoozeTimers[id]);
+  _snoozeTimers[id] = setTimeout(() => {
+    const dayLog = db.logs[todayKey()] || {};
+    if (dayLog[id] !== 'taken' && dayLog[id] !== 'skipped') {
+      const prof = db.profiles.find(p => p.id === med.profileId);
+      const who = prof ? prof.name : 'Family';
+      startContinuousAlarm(med, who, `Reminder: ${who} - ${med.name} (${med.note})`);
+    }
+  }, 5 * 60 * 1000);
+  try {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (LN) {
+      const prof = db.profiles.find(p => p.id === med.profileId);
+      const who = prof ? prof.name : 'Family';
+      LN.schedule({
+        notifications: [{
+          id: Math.floor(Math.random() * 100000),
+          title: `CareVault Snooze (${who})`,
+          body: `Still pending: ${med.name} (${med.note})`,
+          channelId: 'carevault_alarm_v5',
+          sound: 'carevault_alarm.wav',
+          actionTypeId: 'MED_REMINDER',
+          extra: { medId: med.id },
+          schedule: { at: new Date(Date.now() + 5 * 60 * 1000), allowWhileIdle: true }
+        }]
+      });
+    }
+  } catch (e) {}
+}
+function stopAlarmAndTake() {
+  const id = _ringingMedId;
+  _ringingMedId = null;
+  stopAlarmOnly();
+  if (id) logDose(id, 'taken');
+}
+function startContinuousAlarm(med, who, msg) {
+  clearInterval(_alarmLoop);
+  clearTimeout(_voiceTimeout);
+  _alarmCount = 0;
+  showAlarmModal(med, who, msg);
+  const medName = med && med.name ? med.name : 'your medicine';
+  const medNote = med && med.note ? `, ${med.note}` : '';
+  const fastVoice = `${medName}${medNote}. ${medName}, time for ${who}!`;
+
+  // Short chime first, then speak medicine name 2x fast without beep overlap
+  playAlarmTone();
+  if (db.voiceEnabled !== false) {
+    _voiceTimeout = setTimeout(() => {
+      speakText(fastVoice, 1.18);
+    }, 650);
+  }
+  _alarmLoop = setInterval(() => {
+    _alarmCount += 1;
+    if (_alarmCount >= 25) { stopAlarmOnly(); return; }
+    if (_alarmCount >= 3) {
+      if (_alarmCount % 4 === 0 && db.voiceEnabled !== false) {
+        speakText(`${medName}, ${who}`, 1.18);
+      } else {
+        playAlarmTone();
+      }
+    }
+  }, 2000);
+}
+function checkDueAlarms() {
+  if (_alarmLoop || document.getElementById('alarmModal').classList.contains('open')) return;
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const k = todayKey();
+  const dayLog = db.logs[k] || {};
+  for (const m of db.meds) {
+    if (!isMedDueOnDate(m, now)) continue;
+    if (dayLog[m.id] === 'taken' || dayLog[m.id] === 'skipped') continue;
+    if (_snoozeTimers[m.id]) continue;
+    const [mh, mm] = (m.time || '08:00').split(':').map(Number);
+    const medMins = mh * 60 + mm;
+    const diff = nowMins - medMins;
+    const fireKey = `${k}_${m.id}_${m.time}`;
+    if (diff >= 0 && diff <= 120 && !_firedAlarms[fireKey]) {
+      _firedAlarms[fireKey] = true;
+      const prof = db.profiles.find(p => p.id === m.profileId);
+      const who = prof ? prof.name : 'Family';
+      const msg = `Time for ${who}: ${m.name} (${m.note})`;
+      startContinuousAlarm(m, who, msg);
+      break;
+    }
+  }
+}
+setInterval(checkDueAlarms, 3000);
+if ('serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('./sw.js').catch(() => {});
+renderAll();
+if (db.appPin) {
+  document.getElementById('pinLockModal').classList.add('open');
+}
+</script>
+</body>
+</html>
